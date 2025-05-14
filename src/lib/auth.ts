@@ -1,4 +1,3 @@
-
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "@/components/ui/use-toast";
 
@@ -46,7 +45,8 @@ export const signIn = async ({ email, password }: SignInCredentials) => {
 
 export const signUp = async ({ email, password, fullName, userType }: SignUpCredentials) => {
   try {
-    const { data, error } = await supabase.auth.signUp({
+    // First create the user account
+    const { data: authData, error: authError } = await supabase.auth.signUp({
       email,
       password,
       options: {
@@ -57,21 +57,52 @@ export const signUp = async ({ email, password, fullName, userType }: SignUpCred
       },
     });
 
-    if (error) {
+    if (authError) {
+      console.error("Auth error during signup:", authError);
       toast({
         title: "Échec d'inscription",
-        description: error.message,
+        description: authError.message,
         variant: "destructive",
       });
-      return { user: null, error };
+      return { user: null, error: authError };
+    }
+
+    if (!authData.user) {
+      toast({
+        title: "Erreur d'inscription",
+        description: "Impossible de créer le compte utilisateur.",
+        variant: "destructive",
+      });
+      return { user: null, error: new Error("User creation failed") };
+    }
+
+    // Create the profile record
+    const { error: profileError } = await supabase
+      .from('profiles')
+      .insert([
+        {
+          id: authData.user.id,
+          full_name: fullName,
+          user_type: userType,
+        }
+      ]);
+
+    if (profileError) {
+      console.error("Profile creation error:", profileError);
+      toast({
+        title: "Erreur de création du profil",
+        description: "Votre compte a été créé mais le profil n'a pas pu être initialisé.",
+        variant: "destructive",
+      });
+      return { user: authData.user, error: profileError };
     }
 
     toast({
       title: "Inscription réussie",
-      description: "Veuillez vérifier votre email pour confirmer votre compte.",
+      description: "Votre compte a été créé avec succès. Vous pouvez maintenant vous connecter.",
     });
 
-    return { user: data.user, error: null };
+    return { user: authData.user, error: null };
   } catch (error) {
     console.error("Sign-up error:", error);
     toast({
