@@ -12,8 +12,12 @@ import {
   CreditCard, 
   List, 
   ChevronLeft, 
-  ChevronRight 
+  ChevronRight,
+  Scroll,
+  Tool
 } from 'lucide-react';
+import { useAuth } from '@/contexts/AuthContext';
+import { signOut } from '@/lib/auth';
 
 interface SidebarItemProps {
   icon: React.ReactNode;
@@ -49,8 +53,13 @@ const SidebarItem: React.FC<SidebarItemProps> = ({
 const Sidebar: React.FC = () => {
   const location = useLocation();
   const [collapsed, setCollapsed] = useState(false);
+  const { isAuthenticated } = useAuth();
   
   const isActive = (path: string) => location.pathname === path;
+  
+  const handleSignOut = async () => {
+    await signOut();
+  };
   
   return (
     <div className={cn(
@@ -94,6 +103,13 @@ const Sidebar: React.FC = () => {
           collapsed={collapsed}
         />
         <SidebarItem 
+          icon={<Scroll size={20} />} 
+          label="Baux" 
+          href="/leases" 
+          active={isActive('/leases')}
+          collapsed={collapsed}
+        />
+        <SidebarItem 
           icon={<CreditCard size={20} />} 
           label="Facturation" 
           href="/billing" 
@@ -101,7 +117,7 @@ const Sidebar: React.FC = () => {
           collapsed={collapsed}
         />
         <SidebarItem 
-          icon={<List size={20} />} 
+          icon={<Tool size={20} />} 
           label="Maintenance" 
           href="/maintenance" 
           active={isActive('/maintenance')}
@@ -131,6 +147,15 @@ const Sidebar: React.FC = () => {
           active={isActive('/settings')}
           collapsed={collapsed}
         />
+
+        {isAuthenticated && !collapsed && (
+          <button 
+            onClick={handleSignOut}
+            className="w-full mt-2 text-left py-3 px-4 text-red-500 hover:bg-red-50 rounded-lg transition-all"
+          >
+            Déconnexion
+          </button>
+        )}
       </div>
     </div>
   );
