@@ -89,6 +89,13 @@ const Sidebar: React.FC = () => {
           collapsed={collapsed}
         />
         <SidebarItem 
+          icon={<Home size={20} />} 
+          label="Accueil" 
+          href="/home" 
+          active={isActive('/home')}
+          collapsed={collapsed}
+        />
+        <SidebarItem 
           icon={<Building size={20} />} 
           label="Biens Immobiliers" 
           href="/properties" 
