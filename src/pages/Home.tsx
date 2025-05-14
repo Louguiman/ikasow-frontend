@@ -1,4 +1,3 @@
-
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import DashboardLayout from '@/components/layout/DashboardLayout';
@@ -274,11 +273,11 @@ const HomePage: React.FC = () => {
                       onChange={(e) => setPriceRange(e.target.value)}
                     >
                       <option value="all">Prix</option>
-                      <option value="0-100000">< 100 000 €</option>
+                      <option value="0-100000">Moins de 100 000 €</option>
                       <option value="100000-200000">100 000 € - 200 000 €</option>
                       <option value="200000-500000">200 000 € - 500 000 €</option>
                       <option value="500000-1000000">500 000 € - 1 000 000 €</option>
-                      <option value="1000000+">+ 1 000 000 €</option>
+                      <option value="1000000+">Plus de 1 000 000 €</option>
                     </select>
                   </div>
                   
