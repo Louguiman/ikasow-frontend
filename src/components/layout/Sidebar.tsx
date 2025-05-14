@@ -14,7 +14,7 @@ import {
   ChevronLeft, 
   ChevronRight,
   Scroll,
-  Tool
+  Wrench // Replace 'Tool' with 'Wrench' which is a valid icon
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { signOut } from '@/lib/auth';
@@ -117,7 +117,7 @@ const Sidebar: React.FC = () => {
           collapsed={collapsed}
         />
         <SidebarItem 
-          icon={<Tool size={20} />} 
+          icon={<Wrench size={20} />} 
           label="Maintenance" 
           href="/maintenance" 
           active={isActive('/maintenance')}
