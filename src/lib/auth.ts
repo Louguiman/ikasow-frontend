@@ -1,3 +1,4 @@
+
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "@/components/ui/use-toast";
 
@@ -12,6 +13,38 @@ export type SignUpCredentials = {
   fullName: string;
   userType: 'admin' | 'property_manager' | 'owner' | 'tenant';
 };
+
+// Predefined test users to showcase different roles
+export const testUsers = [
+  {
+    email: "admin@immomali.com",
+    password: "Password123!",
+    userType: "admin",
+    fullName: "Admin User",
+    description: "Accès complet à toutes les fonctionnalités et données du système"
+  },
+  {
+    email: "manager@immomali.com",
+    password: "Password123!",
+    userType: "property_manager",
+    fullName: "Gestionnaire Immobilier",
+    description: "Gestion des biens immobiliers, locataires, baux et maintenance"
+  },
+  {
+    email: "owner@immomali.com",
+    password: "Password123!",
+    userType: "owner",
+    fullName: "Propriétaire",
+    description: "Accès aux propriétés possédées, aux revenus et aux locataires"
+  },
+  {
+    email: "tenant@immomali.com",
+    password: "Password123!",
+    userType: "tenant",
+    fullName: "Locataire",
+    description: "Accès aux paiements, documents et demandes de maintenance"
+  }
+];
 
 export const signIn = async ({ email, password }: SignInCredentials) => {
   try {

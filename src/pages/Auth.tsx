@@ -6,8 +6,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth } from '@/contexts/AuthContext';
-import { signIn, signUp } from '@/lib/auth';
-import { Building, Loader2 } from 'lucide-react';
+import { signIn, signUp, testUsers } from '@/lib/auth';
+import { Building, Loader2, Info, UserIcon } from 'lucide-react';
 import {
   Select,
   SelectContent,
@@ -15,6 +15,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Card, CardContent, CardDescription, CardFooter, CardHeader } from '@/components/ui/card';
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
+import { Badge } from '@/components/ui/badge';
 
 const Auth = () => {
   const [isLoading, setIsLoading] = useState(false);
@@ -39,6 +42,12 @@ const Auth = () => {
       navigate('/dashboard');
     }
   }, [isAuthenticated, navigate]);
+
+  // Load test user credentials
+  const handleSetTestUser = (user: typeof testUsers[0]) => {
+    setLoginEmail(user.email);
+    setLoginPassword(user.password);
+  };
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -82,6 +91,21 @@ const Auth = () => {
       }
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const getUserTypeColor = (type: string) => {
+    switch (type) {
+      case "admin": 
+        return "bg-red-500";
+      case "property_manager": 
+        return "bg-blue-500";
+      case "owner": 
+        return "bg-green-500";
+      case "tenant": 
+        return "bg-purple-500";
+      default:
+        return "bg-gray-500";
     }
   };
 
@@ -169,6 +193,52 @@ const Auth = () => {
                   )}
                 </Button>
               </form>
+              
+              {/* Test Users Section */}
+              <div className="mt-6">
+                <Accordion type="single" collapsible>
+                  <AccordionItem value="test-users">
+                    <AccordionTrigger className="flex items-center text-immomali-blue">
+                      <Info size={16} className="mr-2" /> Comptes de test disponibles
+                    </AccordionTrigger>
+                    <AccordionContent>
+                      <div className="space-y-3">
+                        <p className="text-sm text-gray-600">
+                          Utilisez l'un des comptes suivants pour tester différents rôles :
+                        </p>
+                        
+                        {testUsers.map((user, index) => (
+                          <Card key={index} className="p-0 overflow-hidden">
+                            <CardContent className="p-4">
+                              <div className="flex justify-between items-start">
+                                <div>
+                                  <div className="flex items-center gap-2 mb-1">
+                                    <UserIcon size={14} className="text-gray-500" />
+                                    <span className="font-medium">{user.fullName}</span>
+                                    <Badge className={`${getUserTypeColor(user.userType)} text-white text-xs`}>
+                                      {user.userType}
+                                    </Badge>
+                                  </div>
+                                  <p className="text-xs text-gray-600 mb-2">{user.email}</p>
+                                  <p className="text-xs text-gray-500">{user.description}</p>
+                                </div>
+                                <Button 
+                                  size="sm" 
+                                  variant="outline" 
+                                  onClick={() => handleSetTestUser(user)}
+                                  className="text-xs"
+                                >
+                                  Utiliser
+                                </Button>
+                              </div>
+                            </CardContent>
+                          </Card>
+                        ))}
+                      </div>
+                    </AccordionContent>
+                  </AccordionItem>
+                </Accordion>
+              </div>
             </TabsContent>
             
             <TabsContent value="register">
