@@ -2,7 +2,7 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
-import { Bell, Search, Settings, LogOut, User } from 'lucide-react';
+import { Bell, Search, Settings, LogOut, User, CreditCard } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { signOut } from '@/lib/auth';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -16,7 +16,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 
 const Header: React.FC = () => {
-  const { user } = useAuth();
+  const { user, userType } = useAuth();
   const navigate = useNavigate();
 
   const handleSignOut = async () => {
@@ -24,10 +24,13 @@ const Header: React.FC = () => {
     navigate('/auth');
   };
 
-  const getInitials = (email?: string | null) => {
-    if (!email) return 'U';
-    return email.charAt(0).toUpperCase();
+  const getInitials = (name?: string | null) => {
+    if (!name) return 'U';
+    return name.split(' ').map(n => n[0]).join('').toUpperCase();
   };
+
+  const isAdmin = userType === 'admin';
+  const isPropManager = userType === 'property_manager';
 
   return (
     <header className="bg-white shadow-sm h-16 flex items-center justify-between px-6 border-b">
@@ -60,20 +63,34 @@ const Header: React.FC = () => {
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" size="icon" className="rounded-full">
                 <Avatar>
-                  <AvatarImage src={user.user_metadata?.avatar_url} />
-                  <AvatarFallback>{getInitials(user.email)}</AvatarFallback>
+                  <AvatarImage src={user?.profile?.avatar_url} />
+                  <AvatarFallback>{getInitials(user?.profile?.full_name)}</AvatarFallback>
                 </Avatar>
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               <DropdownMenuLabel>
-                {user.user_metadata?.full_name || user.email}
+                {user?.profile?.full_name || user.email}
+                {userType && (
+                  <div className="text-xs text-gray-500 mt-1">
+                    {userType === 'admin' && 'Administrateur'}
+                    {userType === 'property_manager' && 'Gestionnaire'}
+                    {userType === 'owner' && 'Propriétaire'}
+                    {userType === 'tenant' && 'Locataire'}
+                  </div>
+                )}
               </DropdownMenuLabel>
               <DropdownMenuSeparator />
               <DropdownMenuItem onClick={() => navigate('/profile')}>
                 <User className="mr-2 h-4 w-4" />
                 <span>Mon Profil</span>
               </DropdownMenuItem>
+              {(isAdmin || isPropManager) && (
+                <DropdownMenuItem onClick={() => navigate('/subscription')}>
+                  <CreditCard className="mr-2 h-4 w-4" />
+                  <span>Abonnement</span>
+                </DropdownMenuItem>
+              )}
               <DropdownMenuItem onClick={() => navigate('/settings')}>
                 <Settings className="mr-2 h-4 w-4" />
                 <span>Paramètres</span>

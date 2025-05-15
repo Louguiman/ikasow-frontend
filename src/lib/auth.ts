@@ -14,35 +14,93 @@ export type SignUpCredentials = {
   userType: 'admin' | 'property_manager' | 'owner' | 'tenant';
 };
 
-// Predefined test users to showcase different roles
+// Predefined test users with more personalized information
 export const testUsers = [
   {
     email: "admin@immomali.com",
     password: "Password123!",
     userType: "admin",
-    fullName: "Admin User",
-    description: "Accès complet à toutes les fonctionnalités et données du système"
+    fullName: "Jean Dupont",
+    description: "Accès complet à toutes les fonctionnalités et données du système",
+    avatar: "https://i.pravatar.cc/150?u=admin@immomali.com"
   },
   {
     email: "manager@immomali.com",
     password: "Password123!",
     userType: "property_manager",
-    fullName: "Gestionnaire Immobilier",
-    description: "Gestion des biens immobiliers, locataires, baux et maintenance"
+    fullName: "Marie Lambert",
+    description: "Gestion des biens immobiliers, locataires, baux et maintenance",
+    avatar: "https://i.pravatar.cc/150?u=manager@immomali.com"
   },
   {
     email: "owner@immomali.com",
     password: "Password123!",
     userType: "owner",
-    fullName: "Propriétaire",
-    description: "Accès aux propriétés possédées, aux revenus et aux locataires"
+    fullName: "Thomas Rousseau",
+    description: "Accès aux propriétés possédées, aux revenus et aux locataires",
+    avatar: "https://i.pravatar.cc/150?u=owner@immomali.com"
   },
   {
     email: "tenant@immomali.com",
     password: "Password123!",
     userType: "tenant",
-    fullName: "Locataire",
-    description: "Accès aux paiements, documents et demandes de maintenance"
+    fullName: "Sophie Leclerc",
+    description: "Accès aux paiements, documents et demandes de maintenance",
+    avatar: "https://i.pravatar.cc/150?u=tenant@immomali.com"
+  }
+];
+
+// Subscription plans
+export const subscriptionPlans = [
+  {
+    id: "basic",
+    name: "Basique",
+    description: "Pour les petits propriétaires",
+    price: "19.99",
+    currency: "EUR",
+    features: [
+      "Jusqu'à 5 propriétés",
+      "Gestion des locataires",
+      "Documents de base",
+      "Facturation simple"
+    ],
+    limitations: [
+      "Pas de rapports avancés",
+      "Support par email uniquement"
+    ]
+  },
+  {
+    id: "premium",
+    name: "Premium",
+    description: "Pour les gestionnaires immobiliers",
+    price: "49.99",
+    currency: "EUR",
+    features: [
+      "Jusqu'à 20 propriétés",
+      "Gestion complète des locataires",
+      "Tous les documents",
+      "Facturation avancée",
+      "Rapports mensuels",
+      "Support prioritaire"
+    ],
+    limitations: [
+      "Pas d'API personnalisée"
+    ]
+  },
+  {
+    id: "enterprise",
+    name: "Enterprise",
+    description: "Pour les agences immobilières",
+    price: "99.99",
+    currency: "EUR",
+    features: [
+      "Propriétés illimitées",
+      "Fonctionnalités complètes",
+      "API personnalisée",
+      "Rapports avancés",
+      "Support dédié 24/7"
+    ],
+    limitations: []
   }
 ];
 
@@ -59,12 +117,24 @@ export const signIn = async ({ email, password }: SignInCredentials) => {
       return { user: null, error };
     }
 
+    // Get additional profile information
+    const { data: profileData } = await supabase
+      .from('profiles')
+      .select('*')
+      .eq('id', data.user.id)
+      .single();
+
+    // Store user type in local storage for easy access
+    if (profileData?.user_type) {
+      localStorage.setItem('userType', profileData.user_type);
+    }
+
     toast({
       title: "Connecté avec succès",
-      description: `Bienvenue, ${data.user.email}!`,
+      description: `Bienvenue, ${profileData?.full_name || data.user.email}!`,
     });
     
-    return { user: data.user, error: null };
+    return { user: { ...data.user, profile: profileData }, error: null };
   } catch (error) {
     console.error("Sign-in error:", error);
     toast({
@@ -117,6 +187,7 @@ export const signUp = async ({ email, password, fullName, userType }: SignUpCred
           id: authData.user.id,
           full_name: fullName,
           user_type: userType,
+          avatar_url: `https://i.pravatar.cc/150?u=${email}`, // Generate an avatar based on email
         }
       ]);
 
@@ -149,6 +220,10 @@ export const signUp = async ({ email, password, fullName, userType }: SignUpCred
 
 export const signOut = async () => {
   try {
+    // Clean up local storage
+    localStorage.removeItem('userType');
+    
+    // Sign out from Supabase
     const { error } = await supabase.auth.signOut();
     if (error) {
       toast({
@@ -181,9 +256,21 @@ export const getCurrentUser = async () => {
     if (error || !data?.user) {
       return { user: null, error };
     }
-    return { user: data.user, error: null };
+    
+    // Get additional profile information
+    const { data: profileData } = await supabase
+      .from('profiles')
+      .select('*')
+      .eq('id', data.user.id)
+      .single();
+      
+    return { user: { ...data.user, profile: profileData }, error: null };
   } catch (error) {
     console.error("Get current user error:", error);
     return { user: null, error };
   }
+};
+
+export const getUserType = () => {
+  return localStorage.getItem('userType') || null;
 };

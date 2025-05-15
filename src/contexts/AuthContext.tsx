@@ -2,23 +2,47 @@
 import { createContext, useContext, useEffect, useState, ReactNode } from "react";
 import { User, Session } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
-import { getCurrentUser } from "@/lib/auth";
+import { getCurrentUser, getUserType } from "@/lib/auth";
 import { useToast } from "@/components/ui/use-toast";
 
+interface UserWithProfile extends User {
+  profile?: {
+    id: string;
+    full_name?: string;
+    avatar_url?: string;
+    user_type?: string;
+  };
+}
+
 interface AuthContextType {
-  user: User | null;
+  user: UserWithProfile | null;
   session: Session | null;
   isLoading: boolean;
   isAuthenticated: boolean;
+  userType: string | null;
+  refreshUser: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<User | null>(null);
+  const [user, setUser] = useState<UserWithProfile | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [userType, setUserType] = useState<string | null>(null);
   const { toast } = useToast();
+
+  const refreshUser = async () => {
+    try {
+      const { user: currentUser } = await getCurrentUser();
+      if (currentUser) {
+        setUser(currentUser as UserWithProfile);
+        setUserType(currentUser.profile?.user_type || getUserType());
+      }
+    } catch (error) {
+      console.error("Error refreshing user:", error);
+    }
+  };
 
   useEffect(() => {
     // Initial user state
@@ -35,7 +59,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setSession(data.session);
           const { user: currentUser, error: userError } = await getCurrentUser();
           if (!userError && currentUser) {
-            setUser(currentUser);
+            setUser(currentUser as UserWithProfile);
+            setUserType(currentUser.profile?.user_type || getUserType());
           }
         }
       } catch (error) {
@@ -54,17 +79,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
         if (event === "SIGNED_IN" && newSession) {
           const { user: currentUser } = await getCurrentUser();
-          setUser(currentUser);
+          setUser(currentUser as UserWithProfile);
+          setUserType(currentUser?.profile?.user_type || getUserType());
           toast({
             title: "Connecté avec succès",
-            description: `Bienvenue, ${currentUser?.email}!`,
+            description: `Bienvenue, ${currentUser?.profile?.full_name || currentUser?.email}!`,
           });
         } else if (event === "SIGNED_OUT") {
           setUser(null);
+          setUserType(null);
           toast({
             title: "Déconnecté",
             description: "Vous avez été déconnecté avec succès.",
           });
+        } else if (event === "USER_UPDATED") {
+          const { user: currentUser } = await getCurrentUser();
+          setUser(currentUser as UserWithProfile);
+          setUserType(currentUser?.profile?.user_type || getUserType());
         }
 
         setIsLoading(false);
@@ -83,6 +114,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         session,
         isLoading,
         isAuthenticated: !!user,
+        userType,
+        refreshUser,
       }}
     >
       {children}

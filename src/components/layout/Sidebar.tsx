@@ -14,7 +14,8 @@ import {
   ChevronLeft, 
   ChevronRight,
   Scroll,
-  Wrench // Replace 'Tool' with 'Wrench' which is a valid icon
+  Wrench, 
+  Sparkles
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { signOut } from '@/lib/auth';
@@ -53,13 +54,16 @@ const SidebarItem: React.FC<SidebarItemProps> = ({
 const Sidebar: React.FC = () => {
   const location = useLocation();
   const [collapsed, setCollapsed] = useState(false);
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, userType } = useAuth();
   
   const isActive = (path: string) => location.pathname === path;
   
   const handleSignOut = async () => {
     await signOut();
   };
+
+  const isAdmin = userType === 'admin';
+  const isPropManager = userType === 'property_manager';
   
   return (
     <div className={cn(
@@ -144,6 +148,15 @@ const Sidebar: React.FC = () => {
           active={isActive('/calendar')}
           collapsed={collapsed}
         />
+        {(isAdmin || isPropManager) && (
+          <SidebarItem 
+            icon={<Sparkles size={20} />} 
+            label="Abonnement" 
+            href="/subscription" 
+            active={isActive('/subscription')}
+            collapsed={collapsed}
+          />
+        )}
       </div>
       
       <div className="p-4 border-t border-sidebar-border">

@@ -18,6 +18,7 @@ import {
 import { Card, CardContent, CardDescription, CardFooter, CardHeader } from '@/components/ui/card';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Badge } from '@/components/ui/badge';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 
 const Auth = () => {
   const [isLoading, setIsLoading] = useState(false);
@@ -203,7 +204,7 @@ const Auth = () => {
                     </AccordionTrigger>
                     <AccordionContent>
                       <div className="space-y-3">
-                        <p className="text-sm text-gray-600">
+                        <p className="text-sm text-gray-600 mb-3">
                           Utilisez l'un des comptes suivants pour tester différents rôles :
                         </p>
                         
@@ -211,22 +212,27 @@ const Auth = () => {
                           <Card key={index} className="p-0 overflow-hidden">
                             <CardContent className="p-4">
                               <div className="flex justify-between items-start">
-                                <div>
-                                  <div className="flex items-center gap-2 mb-1">
-                                    <UserIcon size={14} className="text-gray-500" />
-                                    <span className="font-medium">{user.fullName}</span>
-                                    <Badge className={`${getUserTypeColor(user.userType)} text-white text-xs`}>
-                                      {user.userType}
-                                    </Badge>
+                                <div className="flex gap-3">
+                                  <Avatar>
+                                    <AvatarImage src={user.avatar} alt={user.fullName} />
+                                    <AvatarFallback>{user.fullName.charAt(0)}</AvatarFallback>
+                                  </Avatar>
+                                  <div>
+                                    <div className="flex items-center gap-2 mb-1">
+                                      <span className="font-medium">{user.fullName}</span>
+                                      <Badge className={`${getUserTypeColor(user.userType)} text-white text-xs`}>
+                                        {user.userType}
+                                      </Badge>
+                                    </div>
+                                    <p className="text-xs text-gray-600 mb-2">{user.email}</p>
+                                    <p className="text-xs text-gray-500">{user.description}</p>
                                   </div>
-                                  <p className="text-xs text-gray-600 mb-2">{user.email}</p>
-                                  <p className="text-xs text-gray-500">{user.description}</p>
                                 </div>
                                 <Button 
                                   size="sm" 
                                   variant="outline" 
                                   onClick={() => handleSetTestUser(user)}
-                                  className="text-xs"
+                                  className="text-xs ml-2"
                                 >
                                   Utiliser
                                 </Button>
