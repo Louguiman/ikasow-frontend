@@ -1,13 +1,13 @@
 
-import React, { useState, useEffect } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
+import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth } from '@/contexts/AuthContext';
 import { signIn, signUp, testUsers } from '@/lib/auth';
-import { Building, Loader2, Info } from 'lucide-react';
+import { Building, Loader2, Info, UserIcon } from 'lucide-react';
 import {
   Select,
   SelectContent,
@@ -21,12 +21,8 @@ import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 
 const Auth = () => {
-  const location = useLocation();
-  const searchParams = new URLSearchParams(location.search);
-  const tabFromUrl = searchParams.get('tab');
-  
   const [isLoading, setIsLoading] = useState(false);
-  const [activeTab, setActiveTab] = useState<string>(tabFromUrl === 'register' ? 'register' : 'login');
+  const [activeTab, setActiveTab] = useState<string>("login");
   const { isAuthenticated } = useAuth();
   const navigate = useNavigate();
 
@@ -47,23 +43,6 @@ const Auth = () => {
       navigate('/dashboard');
     }
   }, [isAuthenticated, navigate]);
-  
-  // Update URL when tab changes
-  useEffect(() => {
-    const newSearchParams = new URLSearchParams(location.search);
-    if (activeTab === 'login') {
-      newSearchParams.delete('tab');
-    } else {
-      newSearchParams.set('tab', activeTab);
-    }
-    
-    const newSearch = newSearchParams.toString();
-    const newPath = newSearch ? `${location.pathname}?${newSearch}` : location.pathname;
-    
-    if (location.search !== `?${newSearch}` && !(!location.search && !newSearch)) {
-      navigate(newPath, { replace: true });
-    }
-  }, [activeTab, location.pathname, location.search, navigate]);
 
   // Load test user credentials
   const handleSetTestUser = (user: typeof testUsers[0]) => {
@@ -158,7 +137,7 @@ const Auth = () => {
       <div className="md:w-1/2 p-10 flex items-center justify-center">
         <div className="w-full max-w-md">
           <Tabs 
-            defaultValue={tabFromUrl === 'register' ? 'register' : 'login'} 
+            defaultValue="login" 
             value={activeTab} 
             onValueChange={setActiveTab}
             className="w-full"

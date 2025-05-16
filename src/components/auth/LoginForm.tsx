@@ -6,8 +6,6 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { toast } from 'sonner';
-import { signIn } from '@/lib/auth';
-import { useAuth } from '@/contexts/AuthContext';
 
 const LoginForm: React.FC = () => {
   const navigate = useNavigate();
@@ -26,21 +24,20 @@ const LoginForm: React.FC = () => {
     e.preventDefault();
     setIsLoading(true);
     
+    // Simulate authentication
     try {
-      const { user, error } = await signIn({
-        email: formData.email,
-        password: formData.password,
-      });
-
-      if (error) {
-        toast.error(error.message || 'Échec de la connexion');
-      } else if (user) {
+      // In a real app, this would be an API call
+      await new Promise(resolve => setTimeout(resolve, 1000));
+      
+      // For demo purposes, we'll just check for a demo account
+      if (formData.email === 'demo@immomali.com' && formData.password === 'password') {
         toast.success('Connexion réussie!');
         navigate('/dashboard');
+      } else {
+        toast.error('Email ou mot de passe incorrect.');
       }
-    } catch (error: any) {
+    } catch (error) {
       toast.error('Une erreur est survenue lors de la connexion.');
-      console.error('Login error:', error);
     } finally {
       setIsLoading(false);
     }
@@ -98,7 +95,7 @@ const LoginForm: React.FC = () => {
       </CardContent>
       <CardFooter>
         <p className="text-center text-sm text-gray-600 mt-4 w-full">
-          Pour la démo, utilisez: admin@immomali.com / Password123!
+          Pour la démo, utilisez: demo@immomali.com / password
         </p>
       </CardFooter>
     </Card>

@@ -1,3 +1,4 @@
+
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "@/components/ui/use-toast";
 
@@ -105,31 +106,6 @@ export const subscriptionPlans = [
 
 export const signIn = async ({ email, password }: SignInCredentials) => {
   try {
-    // Check if it's one of our test users first
-    const testUser = testUsers.find(user => user.email === email && user.password === password);
-    
-    if (testUser) {
-      // Mock successful authentication for test users
-      localStorage.setItem('userType', testUser.userType);
-      localStorage.setItem('userFullName', testUser.fullName);
-      localStorage.setItem('userAvatar', testUser.avatar);
-      
-      return { 
-        user: {
-          id: `test-${testUser.userType}`,
-          email: testUser.email,
-          profile: {
-            id: `test-${testUser.userType}`,
-            full_name: testUser.fullName,
-            user_type: testUser.userType,
-            avatar_url: testUser.avatar
-          }
-        }, 
-        error: null 
-      };
-    }
-    
-    // Try normal Supabase authentication
     const { data, error } = await supabase.auth.signInWithPassword({ email, password });
 
     if (error) {
@@ -244,23 +220,10 @@ export const signUp = async ({ email, password, fullName, userType }: SignUpCred
 
 export const signOut = async () => {
   try {
-    // Check if we have a test user
-    const isTestUser = localStorage.getItem('userType') && localStorage.getItem('userFullName');
+    // Clean up local storage
+    localStorage.removeItem('userType');
     
-    if (isTestUser) {
-      // Clear test user data
-      localStorage.removeItem('userType');
-      localStorage.removeItem('userFullName');
-      localStorage.removeItem('userAvatar');
-      
-      toast({
-        title: "Déconnecté avec succès",
-      });
-      
-      return { error: null };
-    }
-    
-    // Regular Supabase sign out
+    // Sign out from Supabase
     const { error } = await supabase.auth.signOut();
     if (error) {
       toast({
