@@ -6,6 +6,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { toast } from 'sonner';
+import { signIn } from '@/lib/auth';
+import { Loader2 } from 'lucide-react';
 
 const LoginForm: React.FC = () => {
   const navigate = useNavigate();
@@ -24,19 +26,21 @@ const LoginForm: React.FC = () => {
     e.preventDefault();
     setIsLoading(true);
     
-    // Simulate authentication
     try {
-      // In a real app, this would be an API call
-      await new Promise(resolve => setTimeout(resolve, 1000));
+      const { user, error } = await signIn({
+        email: formData.email,
+        password: formData.password,
+      });
       
-      // For demo purposes, we'll just check for a demo account
-      if (formData.email === 'demo@immomali.com' && formData.password === 'password') {
+      if (error) {
+        console.error("Login error:", error);
+        toast.error('Email ou mot de passe incorrect.');
+      } else if (user) {
         toast.success('Connexion réussie!');
         navigate('/dashboard');
-      } else {
-        toast.error('Email ou mot de passe incorrect.');
       }
     } catch (error) {
+      console.error("Login exception:", error);
       toast.error('Une erreur est survenue lors de la connexion.');
     } finally {
       setIsLoading(false);
@@ -89,13 +93,18 @@ const LoginForm: React.FC = () => {
             className="w-full bg-immomali-blue hover:bg-immomali-navy" 
             disabled={isLoading}
           >
-            {isLoading ? "Connexion en cours..." : "Se connecter"}
+            {isLoading ? (
+              <>
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                Connexion en cours...
+              </>
+            ) : "Se connecter"}
           </Button>
         </form>
       </CardContent>
       <CardFooter>
         <p className="text-center text-sm text-gray-600 mt-4 w-full">
-          Pour la démo, utilisez: demo@immomali.com / password
+          Pour la démo, utilisez les comptes test: admin@immomali.com, manager@immomali.com, owner@immomali.com, ou tenant@immomali.com (mot de passe: Password123!)
         </p>
       </CardFooter>
     </Card>

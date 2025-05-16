@@ -1,6 +1,7 @@
 
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "@/components/ui/use-toast";
+import { User, Session } from '@supabase/supabase-js';
 
 export type SignInCredentials = {
   email: string;

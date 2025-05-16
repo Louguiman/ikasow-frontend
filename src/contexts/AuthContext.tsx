@@ -45,13 +45,50 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   useEffect(() => {
-    // Initial user state
+    // Set up auth state listener FIRST
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(
+      async (event, newSession) => {
+        console.log("Auth state change:", event, newSession?.user?.email);
+        setSession(newSession);
+
+        if (event === "SIGNED_IN" && newSession) {
+          // Use setTimeout to avoid potential deadlocks
+          setTimeout(async () => {
+            const { user: currentUser } = await getCurrentUser();
+            setUser(currentUser as UserWithProfile);
+            setUserType(currentUser?.profile?.user_type || getUserType());
+            toast({
+              title: "Connecté avec succès",
+              description: `Bienvenue, ${currentUser?.profile?.full_name || currentUser?.email}!`,
+            });
+          }, 0);
+        } else if (event === "SIGNED_OUT") {
+          setUser(null);
+          setUserType(null);
+          toast({
+            title: "Déconnecté",
+            description: "Vous avez été déconnecté avec succès.",
+          });
+        } else if (event === "USER_UPDATED") {
+          setTimeout(async () => {
+            const { user: currentUser } = await getCurrentUser();
+            setUser(currentUser as UserWithProfile);
+            setUserType(currentUser?.profile?.user_type || getUserType());
+          }, 0);
+        }
+
+        setIsLoading(false);
+      }
+    );
+
+    // THEN check for existing session
     const initializeAuth = async () => {
       try {
         const { data, error } = await supabase.auth.getSession();
         
         if (error) {
           console.error("Error getting session:", error);
+          setIsLoading(false);
           return;
         }
 
@@ -72,38 +109,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     initializeAuth();
 
-    // Subscribe to auth changes
-    const { data: authListener } = supabase.auth.onAuthStateChange(
-      async (event, newSession) => {
-        setSession(newSession);
-
-        if (event === "SIGNED_IN" && newSession) {
-          const { user: currentUser } = await getCurrentUser();
-          setUser(currentUser as UserWithProfile);
-          setUserType(currentUser?.profile?.user_type || getUserType());
-          toast({
-            title: "Connecté avec succès",
-            description: `Bienvenue, ${currentUser?.profile?.full_name || currentUser?.email}!`,
-          });
-        } else if (event === "SIGNED_OUT") {
-          setUser(null);
-          setUserType(null);
-          toast({
-            title: "Déconnecté",
-            description: "Vous avez été déconnecté avec succès.",
-          });
-        } else if (event === "USER_UPDATED") {
-          const { user: currentUser } = await getCurrentUser();
-          setUser(currentUser as UserWithProfile);
-          setUserType(currentUser?.profile?.user_type || getUserType());
-        }
-
-        setIsLoading(false);
-      }
-    );
-
     return () => {
-      authListener.subscription.unsubscribe();
+      subscription.unsubscribe();
     };
   }, [toast]);
 
