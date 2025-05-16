@@ -15,6 +15,9 @@ import PropertyDetail from "./pages/PropertyDetail";
 import PropertyNew from "./pages/PropertyNew";
 import PropertyEdit from "./pages/PropertyEdit";
 import Clients from "./pages/Clients";
+import ClientDetail from "./pages/ClientDetail";
+import ClientNew from "./pages/ClientNew";
+import ClientEdit from "./pages/ClientEdit";
 import Leases from "./pages/Leases";
 import Maintenance from "./pages/Maintenance";
 import Billing from "./pages/Billing";
@@ -42,6 +45,9 @@ const App = () => (
             <Route path="/properties/:id" element={<ProtectedRoute><PropertyDetail /></ProtectedRoute>} />
             <Route path="/properties/edit/:id" element={<ProtectedRoute><PropertyEdit /></ProtectedRoute>} />
             <Route path="/clients" element={<ProtectedRoute><Clients /></ProtectedRoute>} />
+            <Route path="/clients/new" element={<ProtectedRoute><ClientNew /></ProtectedRoute>} />
+            <Route path="/clients/:id" element={<ProtectedRoute><ClientDetail /></ProtectedRoute>} />
+            <Route path="/clients/edit/:id" element={<ProtectedRoute><ClientEdit /></ProtectedRoute>} />
             <Route path="/leases" element={<ProtectedRoute><Leases /></ProtectedRoute>} />
             <Route path="/maintenance" element={<ProtectedRoute><Maintenance /></ProtectedRoute>} />
             <Route path="/billing" element={<ProtectedRoute><Billing /></ProtectedRoute>} />

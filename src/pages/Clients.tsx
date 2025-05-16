@@ -1,76 +1,44 @@
 
-import React from 'react';
+import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom'; 
 import DashboardLayout from '@/components/layout/DashboardLayout';
 import ClientList from '@/components/client/ClientList';
 import { Button } from '@/components/ui/button';
-import { Plus, Search } from 'lucide-react';
-import { ClientProps } from '@/components/client/ClientCard';
+import { Plus, Search, Loader2 } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Input } from '@/components/ui/input';
+import { fetchTenants } from '@/lib/api/tenants';
+import { useQuery } from '@tanstack/react-query';
 
 const ClientsPage: React.FC = () => {
-  // Mock data for clients
-  const mockClients: ClientProps[] = [
-    {
-      id: '1',
-      name: 'Sophie Martin',
-      email: 'sophie.martin@example.com',
-      phone: '+33 6 12 34 56 78',
-      address: '15 rue des Fleurs, Paris',
-      type: 'locataire',
-      createdAt: '2023-10-15',
-    },
-    {
-      id: '2',
-      name: 'Thomas Dubois',
-      email: 'thomas.dubois@example.com',
-      phone: '+33 6 23 45 67 89',
-      address: '8 avenue Victor Hugo, Lyon',
-      type: 'propriétaire',
-      createdAt: '2023-08-20',
-    },
-    {
-      id: '3',
-      name: 'Emma Bernard',
-      email: 'emma.bernard@example.com',
-      phone: '+33 6 34 56 78 90',
-      address: '42 boulevard de la Mer, Nice',
-      type: 'locataire',
-      createdAt: '2024-01-05',
-    },
-    {
-      id: '4',
-      name: 'Lucas Petit',
-      email: 'lucas.petit@example.com',
-      phone: '+33 6 45 67 89 01',
-      address: '',
-      type: 'prospect',
-      createdAt: '2024-02-28',
-    },
-    {
-      id: '5',
-      name: 'Chloé Leroy',
-      email: 'chloe.leroy@example.com',
-      phone: '+33 6 56 78 90 12',
-      address: '3 place du Marché, Bordeaux',
-      type: 'propriétaire',
-      createdAt: '2022-11-10',
-    },
-    {
-      id: '6',
-      name: 'Maxime Roux',
-      email: 'maxime.roux@example.com',
-      phone: '+33 6 67 89 01 23',
-      address: '17 rue Nationale, Lille',
-      type: 'locataire',
-      createdAt: '2023-06-18',
-    },
-  ];
+  const navigate = useNavigate();
+  const [searchTerm, setSearchTerm] = useState('');
+  const [filter, setFilter] = useState('tous');
 
-  // Filter clients by type based on active tab
-  const getClientsByType = (type?: string) => {
-    if (!type || type === 'tous') return mockClients;
-    return mockClients.filter(client => client.type === type);
+  const { data: tenants, isLoading, error, refetch } = useQuery({
+    queryKey: ['tenants', filter, searchTerm],
+    queryFn: () => {
+      const filters: Record<string, any> = {};
+      if (filter !== 'tous') {
+        filters.status = filter;
+      }
+      if (searchTerm) {
+        filters.search = searchTerm;
+      }
+      return fetchTenants(filters);
+    }
+  });
+
+  const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setSearchTerm(e.target.value);
+  };
+
+  const handleTabChange = (value: string) => {
+    setFilter(value);
+  };
+
+  const handleAddClient = () => {
+    navigate('/clients/new');
   };
 
   return (
@@ -78,7 +46,7 @@ const ClientsPage: React.FC = () => {
       <div className="space-y-6">
         <div className="flex items-center justify-between">
           <h1 className="text-2xl font-bold tracking-tight">Clients & Locataires</h1>
-          <Button>
+          <Button onClick={handleAddClient}>
             <Plus className="mr-2 h-4 w-4" /> Ajouter un client
           </Button>
         </div>
@@ -89,32 +57,33 @@ const ClientsPage: React.FC = () => {
             <Input 
               placeholder="Rechercher un client..." 
               className="pl-10 w-full md:w-80" 
+              value={searchTerm}
+              onChange={handleSearchChange}
             />
           </div>
         </div>
         
-        <Tabs defaultValue="tous" className="w-full">
+        <Tabs defaultValue="tous" className="w-full" onValueChange={handleTabChange}>
           <TabsList className="w-full md:w-auto grid grid-cols-4 md:inline-flex">
             <TabsTrigger value="tous">Tous</TabsTrigger>
-            <TabsTrigger value="locataire">Locataires</TabsTrigger>
-            <TabsTrigger value="propriétaire">Propriétaires</TabsTrigger>
-            <TabsTrigger value="prospect">Prospects</TabsTrigger>
+            <TabsTrigger value="Actif">Locataires</TabsTrigger>
+            <TabsTrigger value="Prospect">Prospects</TabsTrigger>
+            <TabsTrigger value="Ancien">Anciens</TabsTrigger>
           </TabsList>
           
-          <TabsContent value="tous" className="mt-6">
-            <ClientList clients={getClientsByType('tous')} />
-          </TabsContent>
-          
-          <TabsContent value="locataire" className="mt-6">
-            <ClientList clients={getClientsByType('locataire')} />
-          </TabsContent>
-          
-          <TabsContent value="propriétaire" className="mt-6">
-            <ClientList clients={getClientsByType('propriétaire')} />
-          </TabsContent>
-          
-          <TabsContent value="prospect" className="mt-6">
-            <ClientList clients={getClientsByType('prospect')} />
+          <TabsContent value={filter} className="mt-6">
+            {isLoading ? (
+              <div className="flex justify-center items-center py-12">
+                <Loader2 className="h-8 w-8 animate-spin text-immomali-blue" />
+                <span className="ml-2 text-immomali-blue">Chargement des clients...</span>
+              </div>
+            ) : error ? (
+              <div className="bg-red-50 text-red-700 p-4 rounded-md">
+                Une erreur est survenue lors du chargement des clients. Veuillez réessayer ultérieurement.
+              </div>
+            ) : (
+              <ClientList clients={tenants || []} />
+            )}
           </TabsContent>
         </Tabs>
       </div>
