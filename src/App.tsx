@@ -12,6 +12,8 @@ import Dashboard from "./pages/Dashboard";
 import Home from "./pages/Home";
 import Properties from "./pages/Properties";
 import PropertyDetail from "./pages/PropertyDetail";
+import PropertyNew from "./pages/PropertyNew";
+import PropertyEdit from "./pages/PropertyEdit";
 import Clients from "./pages/Clients";
 import Leases from "./pages/Leases";
 import Maintenance from "./pages/Maintenance";
@@ -36,7 +38,9 @@ const App = () => (
             <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
             <Route path="/home" element={<ProtectedRoute><Home /></ProtectedRoute>} />
             <Route path="/properties" element={<ProtectedRoute><Properties /></ProtectedRoute>} />
+            <Route path="/properties/new" element={<ProtectedRoute><PropertyNew /></ProtectedRoute>} />
             <Route path="/properties/:id" element={<ProtectedRoute><PropertyDetail /></ProtectedRoute>} />
+            <Route path="/properties/edit/:id" element={<ProtectedRoute><PropertyEdit /></ProtectedRoute>} />
             <Route path="/clients" element={<ProtectedRoute><Clients /></ProtectedRoute>} />
             <Route path="/leases" element={<ProtectedRoute><Leases /></ProtectedRoute>} />
             <Route path="/maintenance" element={<ProtectedRoute><Maintenance /></ProtectedRoute>} />

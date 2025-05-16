@@ -1,0 +1,337 @@
+
+import React, { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { Card, CardContent } from '@/components/ui/card';
+import { 
+  Select, 
+  SelectContent, 
+  SelectItem, 
+  SelectTrigger, 
+  SelectValue 
+} from '@/components/ui/select';
+import { toast } from 'sonner';
+import { 
+  PropertyCreateInput, 
+  createProperty, 
+  updateProperty,
+  getPropertyStatusOptions,
+  getPropertyTypeOptions 
+} from '@/lib/api/properties';
+import { Building, Save, ArrowLeft } from 'lucide-react';
+
+interface PropertyFormProps {
+  initialData?: PropertyCreateInput & { id?: string };
+  isEditing?: boolean;
+}
+
+const PropertyForm: React.FC<PropertyFormProps> = ({ 
+  initialData, 
+  isEditing = false 
+}) => {
+  const navigate = useNavigate();
+  const [loading, setLoading] = useState(false);
+  const [formData, setFormData] = useState<PropertyCreateInput>({
+    title: '',
+    address: '',
+    city: '',
+    postal_code: '',
+    price: 0,
+    type: 'Appartement',
+    status: 'À Vendre',
+    area: 0,
+    bedrooms: 0,
+    bathrooms: 0,
+    description: '',
+    imageUrl: ''
+  });
+
+  // Initialize form data from props if available
+  useEffect(() => {
+    if (initialData) {
+      setFormData({
+        ...formData,
+        ...initialData
+      });
+    }
+  }, [initialData]);
+
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+    const { name, value } = e.target;
+    
+    // Handle numeric values
+    if (name === 'price' || name === 'area') {
+      setFormData(prev => ({ ...prev, [name]: parseFloat(value) || 0 }));
+    } else if (name === 'bedrooms' || name === 'bathrooms') {
+      setFormData(prev => ({ ...prev, [name]: parseInt(value) || 0 }));
+    } else {
+      setFormData(prev => ({ ...prev, [name]: value }));
+    }
+  };
+
+  const handleSelectChange = (name: string, value: string) => {
+    setFormData(prev => ({ ...prev, [name]: value }));
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+
+    try {
+      if (isEditing && initialData?.id) {
+        // Update existing property
+        const result = await updateProperty(initialData.id, formData);
+        if (result) {
+          navigate(`/properties/${initialData.id}`);
+        }
+      } else {
+        // Create new property
+        const result = await createProperty(formData);
+        if (result) {
+          navigate(`/properties/${result.id}`);
+        }
+      }
+    } catch (error) {
+      console.error("Error submitting property form:", error);
+      toast.error("Une erreur est survenue lors de l'enregistrement du bien");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const statusOptions = getPropertyStatusOptions();
+  const typeOptions = getPropertyTypeOptions();
+
+  return (
+    <Card>
+      <CardContent className="pt-6">
+        <form onSubmit={handleSubmit} className="space-y-6">
+          <div className="flex items-center mb-6">
+            <Button 
+              type="button" 
+              variant="ghost" 
+              onClick={() => navigate('/properties')}
+              className="mr-2"
+            >
+              <ArrowLeft className="h-4 w-4 mr-2" />
+              Retour
+            </Button>
+            <h2 className="text-xl font-semibold">
+              {isEditing ? 'Modifier le bien' : 'Ajouter un nouveau bien'}
+            </h2>
+          </div>
+
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+            <div className="space-y-2">
+              <Label htmlFor="title">Titre</Label>
+              <Input
+                id="title"
+                name="title"
+                value={formData.title}
+                onChange={handleChange}
+                placeholder="Appartement lumineux avec vue panoramique"
+                required
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="type">Type de bien</Label>
+              <Select
+                value={formData.type}
+                onValueChange={(value) => handleSelectChange('type', value)}
+                required
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Type de bien" />
+                </SelectTrigger>
+                <SelectContent>
+                  {typeOptions.map((option) => (
+                    <SelectItem key={option.value} value={option.value}>
+                      {option.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="address">Adresse</Label>
+              <Input
+                id="address"
+                name="address"
+                value={formData.address}
+                onChange={handleChange}
+                placeholder="123 Avenue des Champs"
+                required
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="city">Ville</Label>
+              <Input
+                id="city"
+                name="city"
+                value={formData.city}
+                onChange={handleChange}
+                placeholder="Paris"
+                required
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="postal_code">Code postal</Label>
+              <Input
+                id="postal_code"
+                name="postal_code"
+                value={formData.postal_code || ''}
+                onChange={handleChange}
+                placeholder="75008"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="status">Statut</Label>
+              <Select
+                value={formData.status}
+                onValueChange={(value) => handleSelectChange('status', value)}
+                required
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Statut du bien" />
+                </SelectTrigger>
+                <SelectContent>
+                  {statusOptions.map((option) => (
+                    <SelectItem key={option.value} value={option.value}>
+                      {option.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="price">Prix (€)</Label>
+              <Input
+                id="price"
+                name="price"
+                type="number"
+                value={formData.price}
+                onChange={handleChange}
+                placeholder="250000"
+                required
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="area">Surface (m²)</Label>
+              <Input
+                id="area"
+                name="area"
+                type="number"
+                value={formData.area}
+                onChange={handleChange}
+                placeholder="75"
+                required
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="bedrooms">Chambres</Label>
+              <Input
+                id="bedrooms"
+                name="bedrooms"
+                type="number"
+                value={formData.bedrooms}
+                onChange={handleChange}
+                placeholder="2"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="bathrooms">Salles de bains</Label>
+              <Input
+                id="bathrooms"
+                name="bathrooms"
+                type="number"
+                value={formData.bathrooms}
+                onChange={handleChange}
+                placeholder="1"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="imageUrl">URL de l'image</Label>
+              <Input
+                id="imageUrl"
+                name="imageUrl"
+                value={formData.imageUrl || ''}
+                onChange={handleChange}
+                placeholder="https://example.com/image.jpg"
+              />
+            </div>
+
+            {formData.imageUrl && (
+              <div className="space-y-2">
+                <Label>Aperçu de l'image</Label>
+                <div className="h-40 w-full overflow-hidden rounded-md border">
+                  <img 
+                    src={formData.imageUrl} 
+                    alt="Aperçu" 
+                    className="h-full w-full object-cover"
+                    onError={(e) => {
+                      (e.target as HTMLImageElement).src = "https://via.placeholder.com/400x200?text=Image+invalide";
+                      toast.error("L'URL de l'image semble invalide");
+                    }}
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div className="space-y-2 col-span-full">
+            <Label htmlFor="description">Description</Label>
+            <Textarea
+              id="description"
+              name="description"
+              value={formData.description || ''}
+              onChange={handleChange}
+              placeholder="Description détaillée du bien immobilier..."
+              rows={5}
+            />
+          </div>
+
+          <div className="flex justify-end space-x-2 pt-4">
+            <Button 
+              type="button" 
+              variant="outline" 
+              onClick={() => navigate('/properties')}
+            >
+              Annuler
+            </Button>
+            <Button 
+              type="submit" 
+              disabled={loading}
+            >
+              {loading ? (
+                <>
+                  <Building className="mr-2 h-4 w-4 animate-spin" />
+                  {isEditing ? 'Mise à jour...' : 'Création...'}
+                </>
+              ) : (
+                <>
+                  <Save className="mr-2 h-4 w-4" />
+                  {isEditing ? 'Mettre à jour' : 'Créer le bien'}
+                </>
+              )}
+            </Button>
+          </div>
+        </form>
+      </CardContent>
+    </Card>
+  );
+};
+
+export default PropertyForm;

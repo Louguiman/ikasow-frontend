@@ -1,6 +1,5 @@
-
 import React, { useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams, useNavigate } from 'react-router-dom';
 import DashboardLayout from '@/components/layout/DashboardLayout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -24,75 +23,116 @@ import {
   Star,
   Video,
   Camera,
-  User
+  User,
+  Edit,
+  Trash2,
+  ArrowLeft,
+  Loader2
 } from 'lucide-react';
 import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious } from '@/components/ui/carousel';
 import { AspectRatio } from '@/components/ui/aspect-ratio';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useToast } from '@/components/ui/use-toast';
-import { PropertyProps } from '@/components/property/PropertyCard';
+import { toast } from 'sonner';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import { useQuery } from '@tanstack/react-query';
+import { fetchPropertyById, deleteProperty } from '@/lib/api/properties';
 
 const PropertyDetail: React.FC = () => {
   const { id } = useParams<{ id: string }>();
-  const { toast } = useToast();
+  const navigate = useNavigate();
   const [contactForm, setContactForm] = useState({
     name: '',
     email: '',
     phone: '',
     message: 'Je suis intéressé(e) par cette propriété et je souhaiterais obtenir plus d\'informations.'
   });
+  const [isDeleting, setIsDeleting] = useState(false);
   
-  // Mock property data
-  const property: PropertyProps & {
-    description: string;
-    fullAddress: string;
-    yearBuilt: number;
-    parkingSpaces: number;
-    amenities: string[];
-    features: { name: string; available: boolean }[];
-    images: { url: string; alt: string }[];
-    video?: string;
-    agent: {
-      id: string;
-      name: string;
-      photo: string;
-      agency: string;
-      phone: string;
-      email: string;
-    };
-    reviews: {
-      id: string;
-      user: string;
-      rating: number;
-      date: string;
-      comment: string;
-    }[];
-  } = {
-    id: '1',
-    title: 'Appartement Lumineux avec Vue Panoramique',
-    description: `
-      Magnifique appartement de 3 pièces situé au 7ème étage avec vue dégagée sur la ville. 
-      Entièrement rénové avec des matériaux de qualité, cet appartement lumineux offre un espace de vie confortable et moderne.
-      
-      Le salon spacieux donne accès à un balcon offrant une vue imprenable. La cuisine équipée est ouverte sur le séjour, créant un espace de vie convivial.
-      
-      Les deux chambres disposent de rangements intégrés et la salle de bain a été entièrement repensée avec des équipements contemporains.
-      
-      L'appartement bénéficie d'un emplacement idéal, à proximité des commerces, écoles et transports en commun.
-    `,
-    address: '123 Avenue des Champs',
-    fullAddress: '123 Avenue des Champs, 75008 Paris, France',
-    city: 'Paris',
-    price: 550000,
-    type: 'Appartement',
-    status: 'À Vendre',
-    area: 85,
-    bedrooms: 2,
-    bathrooms: 1,
+  // Fetch the property data
+  const { data: property, isLoading, error, refetch } = useQuery({
+    queryKey: ['property', id],
+    queryFn: () => id ? fetchPropertyById(id) : null,
+    enabled: !!id
+  });
+  
+  const handleContactChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+    setContactForm({
+      ...contactForm,
+      [e.target.name]: e.target.value
+    });
+  };
+  
+  const handleContactSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    toast.success("Demande envoyée ! L'agent immobilier vous contactera prochainement.");
+  };
+  
+  const handleFavorite = () => {
+    toast.success("Cette propriété a été ajoutée à vos favoris.");
+  };
+  
+  const handleShare = () => {
+    navigator.clipboard.writeText(window.location.href);
+    toast.success("Le lien de cette propriété a été copié dans votre presse-papier.");
+  };
+
+  const handleEdit = () => {
+    navigate(`/properties/edit/${id}`);
+  };
+
+  const handleDelete = async () => {
+    if (!id) return;
+    
+    setIsDeleting(true);
+    try {
+      const success = await deleteProperty(id);
+      if (success) {
+        navigate('/properties');
+      }
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
+  if (isLoading) {
+    return (
+      <DashboardLayout>
+        <div className="flex justify-center items-center py-12">
+          <Loader2 className="h-8 w-8 animate-spin text-immomali-blue" />
+          <span className="ml-2 text-immomali-blue">Chargement du bien immobilier...</span>
+        </div>
+      </DashboardLayout>
+    );
+  }
+
+  if (error || !property) {
+    return (
+      <DashboardLayout>
+        <div className="bg-red-50 text-red-700 p-4 rounded-md">
+          Ce bien immobilier n'a pas pu être trouvé.
+        </div>
+      </DashboardLayout>
+    );
+  }
+
+  // Mock data that we'll replace with real API data in future updates
+  const propertyWithFullDetails = {
+    ...property,
+    fullAddress: `${property.address}, ${property.postal_code || ''} ${property.city}, France`,
     yearBuilt: 2005,
     parkingSpaces: 1,
-    imageUrl: 'https://images.unsplash.com/photo-1502672260266-1c1ef2d93688?auto=format&fit=crop&w=800&q=80',
-    hasVideo: true,
+    hasVideo: false,
     amenities: ['Ascenseur', 'Balcon', 'Chauffage central', 'Double vitrage', 'Cave', 'Interphone', 'Fibre optique'],
     features: [
       { name: 'Climatisation', available: true },
@@ -104,15 +144,10 @@ const PropertyDetail: React.FC = () => {
       { name: 'Accès PMR', available: true },
       { name: 'Domotique', available: true }
     ],
-    images: [
-      { url: 'https://images.unsplash.com/photo-1502672260266-1c1ef2d93688?auto=format&fit=crop&w=800&q=80', alt: 'Salon' },
-      { url: 'https://images.unsplash.com/photo-1560448204-e02f11c3d0e2?auto=format&fit=crop&w=800&q=80', alt: 'Cuisine' },
-      { url: 'https://images.unsplash.com/photo-1560185007-5f0bb1866cab?auto=format&fit=crop&w=800&q=80', alt: 'Chambre principale' },
-      { url: 'https://images.unsplash.com/photo-1584622650111-993a426fbf0a?auto=format&fit=crop&w=800&q=80', alt: 'Salle de bain' },
-      { url: 'https://images.unsplash.com/photo-1560185008-a33f5c736b35?auto=format&fit=crop&w=800&q=80', alt: 'Deuxième chambre' },
-      { url: 'https://images.unsplash.com/photo-1560185127-6ed189bf02f4?auto=format&fit=crop&w=800&q=80', alt: 'Vue du balcon' }
-    ],
-    video: 'https://www.youtube.com/embed/dQw4w9WgXcQ',
+    images: property.images && property.images.length > 0 
+      ? property.images 
+      : [{ url: property.imageUrl, alt: `Image principale de ${property.title}` }],
+    video: "https://www.youtube.com/embed/dQw4w9WgXcQ",
     agent: {
       id: '1',
       name: 'Sophie Martin',
@@ -148,55 +183,61 @@ const PropertyDetail: React.FC = () => {
     ]
   };
   
-  const handleContactChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-    setContactForm({
-      ...contactForm,
-      [e.target.name]: e.target.value
-    });
-  };
-  
-  const handleContactSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    toast({
-      title: "Demande envoyée !",
-      description: "L'agent immobilier vous contactera prochainement.",
-    });
-  };
-  
-  const handleFavorite = () => {
-    toast({
-      title: "Ajouté aux favoris",
-      description: "Cette propriété a été ajoutée à vos favoris.",
-    });
-  };
-  
-  const handleShare = () => {
-    navigator.clipboard.writeText(window.location.href);
-    toast({
-      title: "Lien copié !",
-      description: "Le lien de cette propriété a été copié dans votre presse-papier.",
-    });
-  };
-
-  if (!property) {
-    return (
-      <DashboardLayout>
-        <div className="flex items-center justify-center h-96">
-          <p>Propriété non trouvée</p>
-        </div>
-      </DashboardLayout>
-    );
-  }
+  // Store the enhanced property in a variable
+  const enhancedProperty = propertyWithFullDetails;
 
   return (
     <DashboardLayout>
       <div className="space-y-8">
         {/* Breadcrumbs & Actions */}
         <div className="flex justify-between items-center">
-          <div className="text-sm text-gray-500">
-            <span>Propriétés</span> {' > '} <span>France</span> {' > '} <span>{property.city}</span> {' > '} <span className="text-immomali-blue">{property.title}</span>
+          <div className="flex items-center">
+            <Button 
+              variant="ghost" 
+              onClick={() => navigate('/properties')}
+              className="mr-2"
+            >
+              <ArrowLeft className="h-4 w-4 mr-2" />
+              Retour
+            </Button>
+            <div className="text-sm text-gray-500">
+              <span>Propriétés</span> {' > '} <span>France</span> {' > '} <span>{property.city}</span> {' > '} <span className="text-immomali-blue">{property.title}</span>
+            </div>
           </div>
           <div className="flex space-x-2">
+            <Button variant="outline" size="sm" onClick={handleEdit}>
+              <Edit className="h-4 w-4 mr-2" /> Modifier
+            </Button>
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button variant="outline" size="sm" className="text-red-600 border-red-200 hover:bg-red-50 hover:text-red-700">
+                  <Trash2 className="h-4 w-4 mr-2" /> Supprimer
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Êtes-vous sûr de vouloir supprimer ce bien ?</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    Cette action est irréversible. Le bien immobilier sera définitivement supprimé de la base de données.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Annuler</AlertDialogCancel>
+                  <AlertDialogAction 
+                    onClick={handleDelete} 
+                    className="bg-red-600 hover:bg-red-700"
+                    disabled={isDeleting}
+                  >
+                    {isDeleting ? (
+                      <>
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        Suppression...
+                      </>
+                    ) : 'Supprimer'}
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
             <Button variant="outline" size="sm" onClick={handleFavorite}>
               <Heart className="h-4 w-4 mr-2" /> Favoris
             </Button>
@@ -208,24 +249,24 @@ const PropertyDetail: React.FC = () => {
         
         {/* Title & Main Info */}
         <div>
-          <h1 className="text-3xl font-bold mb-2">{property.title}</h1>
+          <h1 className="text-3xl font-bold mb-2">{enhancedProperty.title}</h1>
           <div className="flex items-center text-gray-500 mb-4">
             <MapPin className="h-4 w-4 mr-1" />
-            <span>{property.fullAddress}</span>
+            <span>{enhancedProperty.fullAddress}</span>
           </div>
           
           <div className="flex flex-wrap items-center gap-4">
             <div className="text-2xl font-bold text-immomali-blue">
-              {property.price.toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ")} €
+              {enhancedProperty.price.toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ")} €
             </div>
-            <Badge className={`${property.status === 'À Vendre' ? 'bg-green-100 text-green-800' : 'bg-blue-100 text-blue-800'}`}>
-              {property.status}
+            <Badge className={`${enhancedProperty.status === 'À Vendre' ? 'bg-green-100 text-green-800' : 'bg-blue-100 text-blue-800'}`}>
+              {enhancedProperty.status}
             </Badge>
-            {property.rating && (
+            {enhancedProperty.rating && (
               <div className="flex items-center">
                 <Star className="h-4 w-4 text-amber-500 fill-amber-500 mr-1" />
-                <span className="font-medium">{property.rating}</span>
-                <span className="text-gray-500 ml-1">({property.reviewCount} avis)</span>
+                <span className="font-medium">{enhancedProperty.rating}</span>
+                <span className="text-gray-500 ml-1">({enhancedProperty.reviewCount} avis)</span>
               </div>
             )}
           </div>
@@ -236,27 +277,33 @@ const PropertyDetail: React.FC = () => {
           <div className="md:col-span-2">
             <AspectRatio ratio={16 / 9} className="bg-gray-100 rounded-lg overflow-hidden">
               <img 
-                src={property.images[0].url} 
-                alt={property.images[0].alt}
+                src={enhancedProperty.images[0].url} 
+                alt={enhancedProperty.images[0].alt || "Image principale"}
                 className="w-full h-full object-cover"
+                onError={(e) => {
+                  (e.target as HTMLImageElement).src = "https://via.placeholder.com/800x450?text=Image+non+disponible";
+                }}
               />
             </AspectRatio>
           </div>
           <div className="grid grid-cols-2 gap-4">
-            {property.images.slice(1, 5).map((image, index) => (
+            {enhancedProperty.images.slice(1, 5).map((image, index) => (
               <div key={index} className="relative rounded-lg overflow-hidden group">
                 <AspectRatio ratio={1 / 1} className="bg-gray-100">
                   <img 
                     src={image.url} 
-                    alt={image.alt}
+                    alt={image.alt || `Image ${index + 2}`}
                     className="w-full h-full object-cover"
+                    onError={(e) => {
+                      (e.target as HTMLImageElement).src = "https://via.placeholder.com/400x400?text=Image+non+disponible";
+                    }}
                   />
                 </AspectRatio>
-                {index === 3 && property.images.length > 5 && (
+                {index === 3 && enhancedProperty.images.length > 5 && (
                   <div className="absolute inset-0 bg-black/50 flex items-center justify-center group-hover:bg-black/60">
                     <div className="text-white text-center">
                       <Camera className="h-8 w-8 mx-auto mb-2" />
-                      <p className="font-medium">+{property.images.length - 4} photos</p>
+                      <p className="font-medium">+{enhancedProperty.images.length - 4} photos</p>
                     </div>
                   </div>
                 )}
@@ -278,22 +325,22 @@ const PropertyDetail: React.FC = () => {
                 <div className="flex flex-col items-center p-4 bg-gray-50 rounded-lg">
                   <Bed className="h-6 w-6 text-immomali-blue mb-2" />
                   <span className="text-gray-500 text-sm">Chambres</span>
-                  <span className="font-medium text-lg">{property.bedrooms}</span>
+                  <span className="font-medium text-lg">{enhancedProperty.bedrooms}</span>
                 </div>
                 <div className="flex flex-col items-center p-4 bg-gray-50 rounded-lg">
                   <Bath className="h-6 w-6 text-immomali-blue mb-2" />
                   <span className="text-gray-500 text-sm">Salles de bain</span>
-                  <span className="font-medium text-lg">{property.bathrooms}</span>
+                  <span className="font-medium text-lg">{enhancedProperty.bathrooms}</span>
                 </div>
                 <div className="flex flex-col items-center p-4 bg-gray-50 rounded-lg">
                   <Square className="h-6 w-6 text-immomali-blue mb-2" />
                   <span className="text-gray-500 text-sm">Surface</span>
-                  <span className="font-medium text-lg">{property.area} m²</span>
+                  <span className="font-medium text-lg">{enhancedProperty.area} m²</span>
                 </div>
                 <div className="flex flex-col items-center p-4 bg-gray-50 rounded-lg">
                   <Calendar className="h-6 w-6 text-immomali-blue mb-2" />
                   <span className="text-gray-500 text-sm">Année de construction</span>
-                  <span className="font-medium text-lg">{property.yearBuilt}</span>
+                  <span className="font-medium text-lg">{enhancedProperty.yearBuilt}</span>
                 </div>
               </CardContent>
             </Card>
@@ -304,13 +351,13 @@ const PropertyDetail: React.FC = () => {
                 <TabsTrigger value="description" className="flex-1">Description</TabsTrigger>
                 <TabsTrigger value="features" className="flex-1">Caractéristiques</TabsTrigger>
                 <TabsTrigger value="video" className="flex-1">Vidéo</TabsTrigger>
-                <TabsTrigger value="reviews" className="flex-1">Avis ({property.reviews.length})</TabsTrigger>
+                <TabsTrigger value="reviews" className="flex-1">Avis ({enhancedProperty.reviews.length})</TabsTrigger>
               </TabsList>
               
               <TabsContent value="description" className="p-4 bg-white rounded-lg border mt-4">
                 <h3 className="text-lg font-semibold mb-4">Description détaillée</h3>
                 <div className="whitespace-pre-line text-gray-700">
-                  {property.description}
+                  {enhancedProperty.description || "Aucune description disponible pour ce bien."}
                 </div>
               </TabsContent>
               
@@ -324,27 +371,27 @@ const PropertyDetail: React.FC = () => {
                       <TableBody>
                         <TableRow>
                           <TableCell className="font-medium">Type de bien</TableCell>
-                          <TableCell>{property.type}</TableCell>
+                          <TableCell>{enhancedProperty.type}</TableCell>
                         </TableRow>
                         <TableRow>
                           <TableCell className="font-medium">Surface</TableCell>
-                          <TableCell>{property.area} m²</TableCell>
+                          <TableCell>{enhancedProperty.area} m²</TableCell>
                         </TableRow>
                         <TableRow>
                           <TableCell className="font-medium">Chambres</TableCell>
-                          <TableCell>{property.bedrooms}</TableCell>
+                          <TableCell>{enhancedProperty.bedrooms}</TableCell>
                         </TableRow>
                         <TableRow>
                           <TableCell className="font-medium">Salles de bain</TableCell>
-                          <TableCell>{property.bathrooms}</TableCell>
+                          <TableCell>{enhancedProperty.bathrooms}</TableCell>
                         </TableRow>
                         <TableRow>
                           <TableCell className="font-medium">Année de construction</TableCell>
-                          <TableCell>{property.yearBuilt}</TableCell>
+                          <TableCell>{enhancedProperty.yearBuilt}</TableCell>
                         </TableRow>
                         <TableRow>
                           <TableCell className="font-medium">Places de parking</TableCell>
-                          <TableCell>{property.parkingSpaces}</TableCell>
+                          <TableCell>{enhancedProperty.parkingSpaces}</TableCell>
                         </TableRow>
                       </TableBody>
                     </Table>
@@ -353,7 +400,7 @@ const PropertyDetail: React.FC = () => {
                   <div>
                     <h4 className="font-medium mb-2">Équipements</h4>
                     <ul className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                      {property.features.map((feature, index) => (
+                      {enhancedProperty.features.map((feature, index) => (
                         <li key={index} className="flex items-center">
                           {feature.available ? (
                             <Check className="h-5 w-5 text-green-500 mr-2" />
@@ -369,7 +416,7 @@ const PropertyDetail: React.FC = () => {
                     
                     <h4 className="font-medium mb-2 mt-6">Commodités</h4>
                     <div className="flex flex-wrap gap-2">
-                      {property.amenities.map((amenity, index) => (
+                      {enhancedProperty.amenities.map((amenity, index) => (
                         <Badge key={index} variant="secondary" className="bg-gray-100">
                           {amenity}
                         </Badge>
@@ -381,10 +428,10 @@ const PropertyDetail: React.FC = () => {
               
               <TabsContent value="video" className="p-4 bg-white rounded-lg border mt-4">
                 <h3 className="text-lg font-semibold mb-4">Visite virtuelle</h3>
-                {property.video ? (
+                {enhancedProperty.hasVideo && enhancedProperty.video ? (
                   <div className="aspect-w-16 aspect-h-9">
                     <iframe 
-                      src={property.video} 
+                      src={enhancedProperty.video} 
                       title="Property Video Tour"
                       className="w-full h-96 rounded-lg"
                       allowFullScreen
@@ -406,17 +453,17 @@ const PropertyDetail: React.FC = () => {
                       {[1, 2, 3, 4, 5].map((star) => (
                         <Star 
                           key={star} 
-                          className={`h-5 w-5 ${star <= Math.floor(property.rating) ? 'text-amber-400 fill-amber-400' : 'text-gray-300'}`} 
+                          className={`h-5 w-5 ${star <= Math.floor(enhancedProperty.rating) ? 'text-amber-400 fill-amber-400' : 'text-gray-300'}`} 
                         />
                       ))}
                     </div>
-                    <span className="ml-2 font-medium">{property.rating}</span>
-                    <span className="text-gray-500 ml-1">({property.reviewCount} avis)</span>
+                    <span className="ml-2 font-medium">{enhancedProperty.rating}</span>
+                    <span className="text-gray-500 ml-1">({enhancedProperty.reviewCount} avis)</span>
                   </div>
                 </div>
                 
                 <div className="space-y-4">
-                  {property.reviews.map((review) => (
+                  {enhancedProperty.reviews.map((review) => (
                     <div key={review.id} className="border-b pb-4">
                       <div className="flex justify-between mb-2">
                         <div className="flex items-center">
@@ -454,25 +501,28 @@ const PropertyDetail: React.FC = () => {
                   <div className="flex items-center">
                     <div className="w-16 h-16 rounded-full overflow-hidden mr-4 border">
                       <img 
-                        src={property.agent.photo} 
-                        alt={property.agent.name}
+                        src={enhancedProperty.agent.photo} 
+                        alt={enhancedProperty.agent.name}
                         className="w-full h-full object-cover"
+                        onError={(e) => {
+                          (e.target as HTMLImageElement).src = "https://via.placeholder.com/80x80?text=Agent";
+                        }}
                       />
                     </div>
                     <div>
-                      <h3 className="font-semibold text-lg">{property.agent.name}</h3>
-                      <p className="text-sm text-gray-500">{property.agent.agency}</p>
+                      <h3 className="font-semibold text-lg">{enhancedProperty.agent.name}</h3>
+                      <p className="text-sm text-gray-500">{enhancedProperty.agent.agency}</p>
                     </div>
                   </div>
                   
                   <div className="flex flex-col space-y-3 mt-6">
-                    <a href={`tel:${property.agent.phone}`} className="flex items-center text-gray-700 hover:text-immomali-blue">
+                    <a href={`tel:${enhancedProperty.agent.phone}`} className="flex items-center text-gray-700 hover:text-immomali-blue">
                       <Phone className="h-5 w-5 mr-3 text-immomali-blue" />
-                      {property.agent.phone}
+                      {enhancedProperty.agent.phone}
                     </a>
-                    <a href={`mailto:${property.agent.email}`} className="flex items-center text-gray-700 hover:text-immomali-blue">
+                    <a href={`mailto:${enhancedProperty.agent.email}`} className="flex items-center text-gray-700 hover:text-immomali-blue">
                       <Mail className="h-5 w-5 mr-3 text-immomali-blue" />
-                      {property.agent.email}
+                      {enhancedProperty.agent.email}
                     </a>
                   </div>
                 </div>
