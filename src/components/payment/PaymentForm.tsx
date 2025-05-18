@@ -198,6 +198,7 @@ const PaymentForm: React.FC<PaymentFormProps> = ({
                     onSelect={handleDateChange}
                     initialFocus
                     locale={fr}
+                    className={cn("p-3 pointer-events-auto")}
                   />
                 </PopoverContent>
               </Popover>

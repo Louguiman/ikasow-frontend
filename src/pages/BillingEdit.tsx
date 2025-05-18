@@ -40,6 +40,9 @@ const BillingEdit: React.FC = () => {
   return (
     <DashboardLayout>
       <div className="space-y-6">
+        <div className="flex items-center justify-between">
+          <h1 className="text-2xl font-bold tracking-tight">Modifier le paiement</h1>
+        </div>
         <PaymentForm initialData={payment} isEditing={true} />
       </div>
     </DashboardLayout>
