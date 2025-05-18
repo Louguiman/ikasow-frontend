@@ -1,4 +1,3 @@
-
 import React, { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
@@ -15,7 +14,6 @@ import {
 import { toast } from 'sonner';
 import { 
   MaintenanceRequestCreateInput,
-  createMaintenanceRequest,
   updateMaintenanceRequest,
   getMaintenanceStatusOptions,
   getMaintenancePriorityOptions 
@@ -35,6 +33,7 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
+import { createMaintenanceRequest } from '@/lib/api/maintenance';
 
 // Maintenance request form validation schema
 const maintenanceSchema = z.object({
@@ -105,14 +104,23 @@ const MaintenanceRequestForm: React.FC<MaintenanceRequestFormProps> = ({
     try {
       if (isEditing && initialData?.id) {
         // Update existing maintenance request
-        const result = await updateMaintenanceRequest(initialData.id, values);
+        const result = await updateMaintenanceRequest(initialData.id, values as MaintenanceRequestCreateInput);
         if (result) {
           toast.success("Demande de maintenance mise à jour avec succès");
           navigate(`/maintenance/${initialData.id}`);
         }
       } else {
-        // Create new maintenance request
-        const result = await createMaintenanceRequest(values);
+        // Create new maintenance request - Ensure all required fields are provided
+        const maintenanceData: MaintenanceRequestCreateInput = {
+          property_id: values.property_id,
+          tenant_id: values.tenant_id,
+          title: values.title,
+          description: values.description,
+          priority: values.priority,
+          status: values.status
+        };
+        
+        const result = await createMaintenanceRequest(maintenanceData);
         if (result) {
           toast.success("Demande de maintenance créée avec succès");
           navigate(`/maintenance/${result.id}`);

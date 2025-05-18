@@ -1,4 +1,3 @@
-
 import React, { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
@@ -103,14 +102,23 @@ const PaymentForm: React.FC<PaymentFormProps> = ({
     try {
       if (isEditing && initialData?.id) {
         // Update existing payment
-        const result = await updatePayment(initialData.id, values);
+        const result = await updatePayment(initialData.id, values as PaymentCreateInput);
         if (result) {
           toast.success("Paiement mis à jour avec succès");
           navigate(`/billing/${initialData.id}`);
         }
       } else {
-        // Create new payment
-        const result = await createPayment(values);
+        // Create new payment - Ensure all required fields are provided
+        const paymentData: PaymentCreateInput = {
+          lease_id: values.lease_id,
+          amount: values.amount,
+          payment_date: values.payment_date,
+          payment_method: values.payment_method,
+          status: values.status,
+          notes: values.notes
+        };
+        
+        const result = await createPayment(paymentData);
         if (result) {
           toast.success("Paiement créé avec succès");
           navigate(`/billing/${result.id}`);

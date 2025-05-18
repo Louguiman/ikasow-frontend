@@ -17,11 +17,16 @@ export interface PaymentProps {
     property?: {
       title: string;
       address: string;
+      id?: string;
     };
     tenant?: {
       first_name: string;
       last_name: string;
+      email?: string;
+      id?: string;
     };
+    property_id?: string;
+    tenant_id?: string;
   };
 }
 
@@ -44,13 +49,18 @@ export const fetchPayments = async (filters: Record<string, any> = {}) => {
     let query = supabase.from('payments').select(`
       *,
       lease:lease_id (
+        property_id,
+        tenant_id,
         property:property_id (
+          id,
           title,
           address
         ),
         tenant:tenant_id (
+          id,
           first_name,
-          last_name
+          last_name,
+          email
         )
       )
     `);
@@ -98,13 +108,18 @@ export const fetchPaymentById = async (id: string) => {
       .select(`
         *,
         lease:lease_id (
+          property_id,
+          tenant_id,
           property:property_id (
+            id,
             title,
             address
           ),
           tenant:tenant_id (
+            id,
             first_name,
-            last_name
+            last_name,
+            email
           )
         )
       `)

@@ -36,7 +36,8 @@ import {
   FileText, 
   Edit, 
   Trash, 
-  ArrowLeft 
+  ArrowLeft,
+  Mail 
 } from 'lucide-react';
 
 const BillingDetail: React.FC = () => {
@@ -231,10 +232,12 @@ const BillingDetail: React.FC = () => {
                     <User className="h-4 w-4 mr-2 text-gray-500" />
                     <span className="text-gray-700">{tenantName}</span>
                   </div>
-                  <div className="flex items-center">
-                    <Mail className="h-4 w-4 mr-2 text-gray-500" />
-                    <span className="text-gray-700">{payment.lease.tenant.email}</span>
-                  </div>
+                  {payment.lease.tenant.email && (
+                    <div className="flex items-center">
+                      <Mail className="h-4 w-4 mr-2 text-gray-500" />
+                      <span className="text-gray-700">{payment.lease.tenant.email}</span>
+                    </div>
+                  )}
                   <Button 
                     variant="outline" 
                     size="sm" 
@@ -269,8 +272,5 @@ const BillingDetail: React.FC = () => {
     </DashboardLayout>
   );
 };
-
-// Import this here to prevent errors
-import { Mail } from 'lucide-react';
 
 export default BillingDetail;
