@@ -9,28 +9,32 @@ export interface PaymentProps {
   payment_date: string;
   payment_method: string;
   status: string;
-  notes?: string;
+  notes: string | null;
   created_at: string;
   
   // Joined data
   lease?: {
-    property_id: string;
-    tenant_id: string;
-    rent_amount: number;
-  };
-  tenant?: {
-    first_name: string;
-    last_name: string;
-    email: string;
-  };
-  property?: {
-    title: string;
-    address: string;
+    property?: {
+      title: string;
+      address: string;
+    };
+    tenant?: {
+      first_name: string;
+      last_name: string;
+    };
   };
 }
 
-export interface PaymentCreateInput extends Omit<PaymentProps, 'id' | 'created_at' | 'lease' | 'tenant' | 'property'> {}
-export interface PaymentUpdateInput extends Partial<PaymentCreateInput> {}
+export type PaymentCreateInput = {
+  lease_id: string;
+  amount: number;
+  payment_date: string;
+  payment_method: string;
+  status: string;
+  notes?: string | null;
+};
+
+export type PaymentUpdateInput = Partial<PaymentCreateInput>;
 
 /**
  * Fetch all payments with optional filtering
@@ -40,17 +44,13 @@ export const fetchPayments = async (filters: Record<string, any> = {}) => {
     let query = supabase.from('payments').select(`
       *,
       lease:lease_id (
-        property_id,
-        tenant_id,
-        rent_amount,
         property:property_id (
           title,
           address
         ),
         tenant:tenant_id (
           first_name,
-          last_name,
-          email
+          last_name
         )
       )
     `);
@@ -59,13 +59,17 @@ export const fetchPayments = async (filters: Record<string, any> = {}) => {
     if (filters.lease_id) {
       query = query.eq('lease_id', filters.lease_id);
     }
-    
+
     if (filters.status) {
       query = query.eq('status', filters.status);
     }
-    
-    if (filters.start_date && filters.end_date) {
-      query = query.gte('payment_date', filters.start_date).lte('payment_date', filters.end_date);
+
+    if (filters.from_date) {
+      query = query.gte('payment_date', filters.from_date);
+    }
+
+    if (filters.to_date) {
+      query = query.lte('payment_date', filters.to_date);
     }
 
     const { data, error } = await query.order('payment_date', { ascending: false });
@@ -94,17 +98,13 @@ export const fetchPaymentById = async (id: string) => {
       .select(`
         *,
         lease:lease_id (
-          property_id,
-          tenant_id,
-          rent_amount,
           property:property_id (
             title,
             address
           ),
           tenant:tenant_id (
             first_name,
-            last_name,
-            email
+            last_name
           )
         )
       `)
@@ -146,7 +146,7 @@ export const createPayment = async (paymentData: PaymentCreateInput) => {
     return data;
   } catch (error) {
     console.error("Exception creating payment:", error);
-    toast.error("Une erreur est survenue lors de la création du paiement");
+    toast.error("Une erreur est survenue lors de l'enregistrement du paiement");
     return null;
   }
 };
@@ -207,7 +207,6 @@ export const deletePayment = async (id: string) => {
 export const getPaymentStatusOptions = () => [
   { label: "Payé", value: "Payé" },
   { label: "En attente", value: "En attente" },
-  { label: "En retard", value: "En retard" },
   { label: "Annulé", value: "Annulé" }
 ];
 
