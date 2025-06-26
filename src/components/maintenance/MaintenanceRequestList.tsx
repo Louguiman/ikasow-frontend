@@ -70,18 +70,18 @@ const MaintenanceRequestList: React.FC<MaintenanceRequestListProps> = ({
   isLoading 
 }) => {
   const navigate = useNavigate();
-  const [statusFilter, setStatusFilter] = useState<string>('');
-  const [priorityFilter, setPriorityFilter] = useState<string>('');
+  const [statusFilter, setStatusFilter] = useState<string>('all');
+  const [priorityFilter, setPriorityFilter] = useState<string>('all');
 
   const filteredRequests = requests.filter((request) => {
     let matchesStatus = true;
     let matchesPriority = true;
 
-    if (statusFilter) {
+    if (statusFilter !== 'all') {
       matchesStatus = request.status === statusFilter;
     }
 
-    if (priorityFilter) {
+    if (priorityFilter !== 'all') {
       matchesPriority = request.priority === priorityFilter;
     }
 
@@ -118,7 +118,7 @@ const MaintenanceRequestList: React.FC<MaintenanceRequestListProps> = ({
                 <SelectValue placeholder="Tous les statuts" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="">Tous les statuts</SelectItem>
+                <SelectItem value="all">Tous les statuts</SelectItem>
                 {statusOptions.map((option) => (
                   <SelectItem key={option.value} value={option.value}>
                     {option.label}
@@ -139,7 +139,7 @@ const MaintenanceRequestList: React.FC<MaintenanceRequestListProps> = ({
                 <SelectValue placeholder="Toutes les priorités" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="">Toutes les priorités</SelectItem>
+                <SelectItem value="all">Toutes les priorités</SelectItem>
                 {priorityOptions.map((option) => (
                   <SelectItem key={option.value} value={option.value}>
                     {option.label}
@@ -148,12 +148,12 @@ const MaintenanceRequestList: React.FC<MaintenanceRequestListProps> = ({
               </SelectContent>
             </Select>
           </div>
-          {(statusFilter || priorityFilter) && (
+          {(statusFilter !== 'all' || priorityFilter !== 'all') && (
             <Button 
               variant="outline" 
               onClick={() => {
-                setStatusFilter('');
-                setPriorityFilter('');
+                setStatusFilter('all');
+                setPriorityFilter('all');
               }}
               className="h-10"
             >

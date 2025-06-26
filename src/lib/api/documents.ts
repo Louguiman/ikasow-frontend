@@ -156,6 +156,33 @@ export const deleteDocument = async (id: string) => {
   }
 };
 
+/**
+ * Upload a document file to Supabase Storage
+ * @param file File object
+ * @param userId string (optional, for folder organization)
+ * @returns public URL string or null
+ */
+export const uploadDocumentFile = async (file: File, userId?: string): Promise<string | null> => {
+  try {
+    const filePath = `${userId ? userId + '/' : ''}${Date.now()}_${file.name}`;
+    const { data, error } = await supabase.storage.from('documents').upload(filePath, file, {
+      cacheControl: '3600',
+      upsert: false
+    });
+    if (error) {
+      console.error('Error uploading document:', error);
+      toast.error('Erreur lors de l\'upload du fichier');
+      return null;
+    }
+    const { data: urlData } = supabase.storage.from('documents').getPublicUrl(filePath);
+    return urlData.publicUrl || null;
+  } catch (error) {
+    console.error('Exception uploading document:', error);
+    toast.error('Erreur lors de l\'upload du fichier');
+    return null;
+  }
+};
+
 // Utility function to get document type options
 export const getDocumentTypeOptions = () => [
   { label: "Contrat de bail", value: "Contrat de bail" },

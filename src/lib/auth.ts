@@ -1,7 +1,6 @@
-
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "@/components/ui/use-toast";
-import { User, Session } from '@supabase/supabase-js';
+import { User, Session } from "@supabase/supabase-js";
 
 export type SignInCredentials = {
   email: string;
@@ -12,43 +11,46 @@ export type SignUpCredentials = {
   email: string;
   password: string;
   fullName: string;
-  userType: 'admin' | 'property_manager' | 'owner' | 'tenant';
+  userType: "admin" | "property_manager" | "owner" | "tenant";
 };
 
 // Predefined test users with more personalized information
 export const testUsers = [
   {
-    email: "admin@immomali.com",
+    email: "admin@ikasow.com",
     password: "Password123!",
     userType: "admin",
     fullName: "Jean Dupont",
-    description: "Accès complet à toutes les fonctionnalités et données du système",
-    avatar: "https://i.pravatar.cc/150?u=admin@immomali.com"
+    description:
+      "Accès complet à toutes les fonctionnalités et données du système",
+    avatar: "https://i.pravatar.cc/150?u=admin@ikasow.com",
   },
   {
-    email: "manager@immomali.com",
+    email: "manager@ikasow.com",
     password: "Password123!",
     userType: "property_manager",
     fullName: "Marie Lambert",
-    description: "Gestion des biens immobiliers, locataires, baux et maintenance",
-    avatar: "https://i.pravatar.cc/150?u=manager@immomali.com"
+    description:
+      "Gestion des biens immobiliers, locataires, baux et maintenance",
+    avatar: "https://i.pravatar.cc/150?u=manager@ikasow.com",
   },
   {
-    email: "owner@immomali.com",
+    email: "owner@ikasow.com",
     password: "Password123!",
     userType: "owner",
     fullName: "Thomas Rousseau",
-    description: "Accès aux propriétés possédées, aux revenus et aux locataires",
-    avatar: "https://i.pravatar.cc/150?u=owner@immomali.com"
+    description:
+      "Accès aux propriétés possédées, aux revenus et aux locataires",
+    avatar: "https://i.pravatar.cc/150?u=owner@ikasow.com",
   },
   {
-    email: "tenant@immomali.com",
+    email: "tenant@ikasow.com",
     password: "Password123!",
     userType: "tenant",
     fullName: "Sophie Leclerc",
     description: "Accès aux paiements, documents et demandes de maintenance",
-    avatar: "https://i.pravatar.cc/150?u=tenant@immomali.com"
-  }
+    avatar: "https://i.pravatar.cc/150?u=tenant@ikasow.com",
+  },
 ];
 
 // Subscription plans
@@ -63,12 +65,9 @@ export const subscriptionPlans = [
       "Jusqu'à 5 propriétés",
       "Gestion des locataires",
       "Documents de base",
-      "Facturation simple"
+      "Facturation simple",
     ],
-    limitations: [
-      "Pas de rapports avancés",
-      "Support par email uniquement"
-    ]
+    limitations: ["Pas de rapports avancés", "Support par email uniquement"],
   },
   {
     id: "premium",
@@ -82,11 +81,9 @@ export const subscriptionPlans = [
       "Tous les documents",
       "Facturation avancée",
       "Rapports mensuels",
-      "Support prioritaire"
+      "Support prioritaire",
     ],
-    limitations: [
-      "Pas d'API personnalisée"
-    ]
+    limitations: ["Pas d'API personnalisée"],
   },
   {
     id: "enterprise",
@@ -99,15 +96,18 @@ export const subscriptionPlans = [
       "Fonctionnalités complètes",
       "API personnalisée",
       "Rapports avancés",
-      "Support dédié 24/7"
+      "Support dédié 24/7",
     ],
-    limitations: []
-  }
+    limitations: [],
+  },
 ];
 
 export const signIn = async ({ email, password }: SignInCredentials) => {
   try {
-    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email,
+      password,
+    });
 
     if (error) {
       toast({
@@ -120,21 +120,21 @@ export const signIn = async ({ email, password }: SignInCredentials) => {
 
     // Get additional profile information
     const { data: profileData } = await supabase
-      .from('profiles')
-      .select('*')
-      .eq('id', data.user.id)
+      .from("profiles")
+      .select("*")
+      .eq("id", data.user.id)
       .single();
 
     // Store user type in local storage for easy access
     if (profileData?.user_type) {
-      localStorage.setItem('userType', profileData.user_type);
+      localStorage.setItem("userType", profileData.user_type);
     }
 
     toast({
       title: "Connecté avec succès",
       description: `Bienvenue, ${profileData?.full_name || data.user.email}!`,
     });
-    
+
     return { user: { ...data.user, profile: profileData }, error: null };
   } catch (error) {
     console.error("Sign-in error:", error);
@@ -147,7 +147,12 @@ export const signIn = async ({ email, password }: SignInCredentials) => {
   }
 };
 
-export const signUp = async ({ email, password, fullName, userType }: SignUpCredentials) => {
+export const signUp = async ({
+  email,
+  password,
+  fullName,
+  userType,
+}: SignUpCredentials) => {
   try {
     // First create the user account
     const { data: authData, error: authError } = await supabase.auth.signUp({
@@ -181,22 +186,21 @@ export const signUp = async ({ email, password, fullName, userType }: SignUpCred
     }
 
     // Create the profile record
-    const { error: profileError } = await supabase
-      .from('profiles')
-      .insert([
-        {
-          id: authData.user.id,
-          full_name: fullName,
-          user_type: userType,
-          avatar_url: `https://i.pravatar.cc/150?u=${email}`, // Generate an avatar based on email
-        }
-      ]);
+    const { error: profileError } = await supabase.from("profiles").insert([
+      {
+        id: authData.user.id,
+        full_name: fullName,
+        user_type: userType,
+        avatar_url: `https://i.pravatar.cc/150?u=${email}`, // Generate an avatar based on email
+      },
+    ]);
 
     if (profileError) {
       console.error("Profile creation error:", profileError);
       toast({
         title: "Erreur de création du profil",
-        description: "Votre compte a été créé mais le profil n'a pas pu être initialisé.",
+        description:
+          "Votre compte a été créé mais le profil n'a pas pu être initialisé.",
         variant: "destructive",
       });
       return { user: authData.user, error: profileError };
@@ -204,7 +208,8 @@ export const signUp = async ({ email, password, fullName, userType }: SignUpCred
 
     toast({
       title: "Inscription réussie",
-      description: "Votre compte a été créé avec succès. Vous pouvez maintenant vous connecter.",
+      description:
+        "Votre compte a été créé avec succès. Vous pouvez maintenant vous connecter.",
     });
 
     return { user: authData.user, error: null };
@@ -222,8 +227,8 @@ export const signUp = async ({ email, password, fullName, userType }: SignUpCred
 export const signOut = async () => {
   try {
     // Clean up local storage
-    localStorage.removeItem('userType');
-    
+    localStorage.removeItem("userType");
+
     // Sign out from Supabase
     const { error } = await supabase.auth.signOut();
     if (error) {
@@ -234,11 +239,11 @@ export const signOut = async () => {
       });
       return { error };
     }
-    
+
     toast({
       title: "Déconnecté avec succès",
     });
-    
+
     return { error: null };
   } catch (error) {
     console.error("Sign-out error:", error);
@@ -257,14 +262,14 @@ export const getCurrentUser = async () => {
     if (error || !data?.user) {
       return { user: null, error };
     }
-    
+
     // Get additional profile information
     const { data: profileData } = await supabase
-      .from('profiles')
-      .select('*')
-      .eq('id', data.user.id)
+      .from("profiles")
+      .select("*")
+      .eq("id", data.user.id)
       .single();
-      
+
     return { user: { ...data.user, profile: profileData }, error: null };
   } catch (error) {
     console.error("Get current user error:", error);
@@ -273,5 +278,5 @@ export const getCurrentUser = async () => {
 };
 
 export const getUserType = () => {
-  return localStorage.getItem('userType') || null;
+  return localStorage.getItem("userType") || null;
 };

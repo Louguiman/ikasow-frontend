@@ -20,6 +20,7 @@ import ClientNew from "./pages/ClientNew";
 import ClientEdit from "./pages/ClientEdit";
 import Leases from "./pages/Leases";
 import Maintenance from "./pages/Maintenance";
+import MaintenanceDetailPage from "./pages/MaintenanceDetailPage";
 import MaintenanceNew from "./pages/MaintenanceNew";
 import MaintenanceEdit from "./pages/MaintenanceEdit";
 import Billing from "./pages/Billing";
@@ -27,6 +28,8 @@ import BillingDetail from "./pages/BillingDetail";
 import BillingNew from "./pages/BillingNew";
 import BillingEdit from "./pages/BillingEdit";
 import Documents from "./pages/Documents";
+import DocumentNew from "./pages/DocumentNew";
+import DocumentEdit from "./pages/DocumentEdit";
 import Calendar from "./pages/Calendar";
 import Subscription from "./pages/Subscription";
 import NotFound from "./pages/NotFound";
@@ -56,13 +59,15 @@ const App = () => (
             <Route path="/leases" element={<ProtectedRoute><Leases /></ProtectedRoute>} />
             <Route path="/maintenance" element={<ProtectedRoute><Maintenance /></ProtectedRoute>} />
             <Route path="/maintenance/new" element={<ProtectedRoute><MaintenanceNew /></ProtectedRoute>} />
-            <Route path="/maintenance/:id" element={<ProtectedRoute><Maintenance /></ProtectedRoute>} />
+            <Route path="/maintenance/:id" element={<ProtectedRoute><MaintenanceDetailPage /></ProtectedRoute>} />
             <Route path="/maintenance/edit/:id" element={<ProtectedRoute><MaintenanceEdit /></ProtectedRoute>} />
             <Route path="/billing" element={<ProtectedRoute><Billing /></ProtectedRoute>} />
             <Route path="/billing/new" element={<ProtectedRoute><BillingNew /></ProtectedRoute>} />
             <Route path="/billing/:id" element={<ProtectedRoute><BillingDetail /></ProtectedRoute>} />
             <Route path="/billing/edit/:id" element={<ProtectedRoute><BillingEdit /></ProtectedRoute>} />
             <Route path="/documents" element={<ProtectedRoute><Documents /></ProtectedRoute>} />
+            <Route path="/documents/new" element={<ProtectedRoute><DocumentNew /></ProtectedRoute>} />
+            <Route path="/documents/edit/:id" element={<ProtectedRoute><DocumentEdit /></ProtectedRoute>} />
             <Route path="/calendar" element={<ProtectedRoute><Calendar /></ProtectedRoute>} />
             <Route path="/subscription" element={<ProtectedRoute><Subscription /></ProtectedRoute>} />
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}

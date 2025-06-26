@@ -1,83 +1,41 @@
-
 import React from 'react';
-import { useParams } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import DashboardLayout from '@/components/layout/DashboardLayout';
 import { useQuery } from '@tanstack/react-query';
-import { 
-  fetchMaintenanceRequests,
-  fetchMaintenanceRequestById,
-  fetchMaintenanceTasks
-} from '@/lib/api/maintenance';
+import { fetchMaintenanceRequests } from '@/lib/api/maintenance';
 import MaintenanceRequestList from '@/components/maintenance/MaintenanceRequestList';
-import MaintenanceRequestDetail from '@/components/maintenance/MaintenanceRequestDetail';
+import { Button } from '@/components/ui/button';
 
 const Maintenance = () => {
-  const { id } = useParams();
-  
-  // Fetch maintenance requests for the list
-  const { 
-    data: requests,
-    isLoading: isRequestsLoading,
-    refetch: refetchRequests
-  } = useQuery({
+  const { data: requests, isLoading } = useQuery({
     queryKey: ['maintenanceRequests'],
-    queryFn: () => fetchMaintenanceRequests(),
-    enabled: !id
+    queryFn: fetchMaintenanceRequests,
   });
-
-  // Fetch a single maintenance request when ID is provided
-  const { 
-    data: request,
-    isLoading: isRequestLoading,
-    refetch: refetchRequest
-  } = useQuery({
-    queryKey: ['maintenanceRequest', id],
-    queryFn: () => fetchMaintenanceRequestById(id as string),
-    enabled: !!id
-  });
-
-  // Fetch tasks for a specific request
-  const { 
-    data: tasks,
-    isLoading: isTasksLoading,
-    refetch: refetchTasks
-  } = useQuery({
-    queryKey: ['maintenanceTasks', id],
-    queryFn: () => fetchMaintenanceTasks(id as string),
-    enabled: !!id
-  });
-
-  const handleRefresh = () => {
-    if (id) {
-      refetchRequest();
-      refetchTasks();
-    } else {
-      refetchRequests();
-    }
-  };
 
   return (
     <DashboardLayout>
-      <div className="p-4">
-        {id ? (
-          request ? (
-            <MaintenanceRequestDetail 
-              request={request} 
-              tasks={tasks || []} 
-              isLoading={isTasksLoading}
-              onRefresh={handleRefresh}
-            />
-          ) : (
-            <div className="flex justify-center items-center h-64">
-              {isRequestLoading ? "Chargement..." : "Demande de maintenance non trouvée"}
-            </div>
-          )
-        ) : (
-          <MaintenanceRequestList 
-            requests={requests || []} 
-            isLoading={isRequestsLoading} 
+      <div className="p-6 max-w-5xl mx-auto">
+        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-8">
+          <div>
+            <h1 className="text-3xl font-bold text-gray-900 dark:text-white mb-1">
+              Suivi de Maintenance
+            </h1>
+            <p className="text-gray-600 dark:text-gray-300">
+              Planifiez et suivez les interventions, attribuez des tâches, et gardez vos biens en parfait état.
+            </p>
+          </div>
+          <Link to="/maintenance/new">
+            <Button variant="default" size="lg">
+              + Nouvelle demande
+            </Button>
+          </Link>
+        </div>
+        <div>
+          <MaintenanceRequestList
+            requests={requests || []}
+            isLoading={isLoading}
           />
-        )}
+        </div>
       </div>
     </DashboardLayout>
   );

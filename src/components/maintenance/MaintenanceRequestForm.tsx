@@ -194,9 +194,9 @@ const MaintenanceRequestForm: React.FC<MaintenanceRequestFormProps> = ({
                   <FormItem>
                     <FormLabel>Locataire (Optionnel)</FormLabel>
                     <Select
-                      onValueChange={field.onChange}
-                      defaultValue={field.value || ''}
-                      value={field.value || ''}
+                      onValueChange={val => field.onChange(val === 'none' ? null : val)}
+                      defaultValue={field.value === null ? 'none' : field.value}
+                      value={field.value === null ? 'none' : field.value}
                     >
                       <FormControl>
                         <SelectTrigger>
@@ -204,7 +204,7 @@ const MaintenanceRequestForm: React.FC<MaintenanceRequestFormProps> = ({
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        <SelectItem value="">Aucun locataire</SelectItem>
+                        <SelectItem value="none">Aucun locataire</SelectItem>
                         {leases?.map((lease) => (
                           <SelectItem key={lease.tenant_id} value={lease.tenant_id}>
                             {lease.tenant?.first_name} {lease.tenant?.last_name}

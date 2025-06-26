@@ -1,20 +1,25 @@
-
-import React from 'react';
-import DashboardLayout from '@/components/layout/DashboardLayout';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { 
-  Building, 
-  Users, 
-  Home, 
-  CreditCard, 
-  TrendingUp, 
-  Calendar, 
+import React from "react";
+import DashboardLayout from "@/components/layout/DashboardLayout";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import {
+  Building,
+  Users,
+  Home,
+  CreditCard,
+  TrendingUp,
+  Calendar,
   Bell,
   ArrowUp,
   ArrowDown,
-  List
-} from 'lucide-react';
-import { Button } from '@/components/ui/button';
+  List,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 const DashboardPage: React.FC = () => {
   return (
@@ -31,7 +36,7 @@ const DashboardPage: React.FC = () => {
             </Button>
           </div>
         </div>
-        
+
         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
           <Card>
             <CardHeader className="flex flex-row items-center justify-between pb-2">
@@ -49,7 +54,7 @@ const DashboardPage: React.FC = () => {
               </p>
             </CardContent>
           </Card>
-          
+
           <Card>
             <CardHeader className="flex flex-row items-center justify-between pb-2">
               <CardTitle className="text-sm font-medium">Locataires</CardTitle>
@@ -66,10 +71,12 @@ const DashboardPage: React.FC = () => {
               </p>
             </CardContent>
           </Card>
-          
+
           <Card>
             <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm font-medium">Taux d'occupation</CardTitle>
+              <CardTitle className="text-sm font-medium">
+                Taux d'occupation
+              </CardTitle>
               <Home className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
@@ -83,10 +90,12 @@ const DashboardPage: React.FC = () => {
               </p>
             </CardContent>
           </Card>
-          
+
           <Card>
             <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm font-medium">Revenus du mois</CardTitle>
+              <CardTitle className="text-sm font-medium">
+                Revenus du mois
+              </CardTitle>
               <CreditCard className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
@@ -101,25 +110,31 @@ const DashboardPage: React.FC = () => {
             </CardContent>
           </Card>
         </div>
-        
+
         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-7">
           <Card className="lg:col-span-4">
             <CardHeader>
               <CardTitle>Revenus locatifs</CardTitle>
-              <CardDescription>Performance financière des 6 derniers mois</CardDescription>
+              <CardDescription>
+                Performance financière des 6 derniers mois
+              </CardDescription>
             </CardHeader>
             <CardContent>
               <div className="h-80 flex items-center justify-center bg-gray-50 rounded-md">
-                <TrendingUp className="h-8 w-8 text-immomali-blue opacity-50" />
-                <span className="ml-2 text-gray-400">Graphique des revenus</span>
+                <TrendingUp className="h-8 w-8 text-ikasow-blue opacity-50" />
+                <span className="ml-2 text-gray-400">
+                  Graphique des revenus
+                </span>
               </div>
             </CardContent>
           </Card>
-          
+
           <Card className="lg:col-span-3">
             <CardHeader>
               <CardTitle>Demandes de maintenance</CardTitle>
-              <CardDescription>Dernières demandes des locataires</CardDescription>
+              <CardDescription>
+                Dernières demandes des locataires
+              </CardDescription>
             </CardHeader>
             <CardContent>
               <div className="space-y-4">
@@ -130,8 +145,12 @@ const DashboardPage: React.FC = () => {
                         <List className="h-4 w-4" />
                       </div>
                       <div>
-                        <p className="text-sm font-medium">Problème de plomberie</p>
-                        <p className="text-xs text-gray-500">Appartement {item}02 - Résidence Les Oliviers</p>
+                        <p className="text-sm font-medium">
+                          Problème de plomberie
+                        </p>
+                        <p className="text-xs text-gray-500">
+                          Appartement {item}02 - Résidence Les Oliviers
+                        </p>
                       </div>
                     </div>
                     <Badge
@@ -149,7 +168,7 @@ const DashboardPage: React.FC = () => {
             </CardContent>
           </Card>
         </div>
-        
+
         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
           <Card>
             <CardHeader>
@@ -161,18 +180,20 @@ const DashboardPage: React.FC = () => {
                 {[1, 2, 3].map((item) => (
                   <div key={item} className="flex items-center space-x-3">
                     <Avatar>
-                      <AvatarFallback>{["JD", "MB", "AC"][item - 1]}</AvatarFallback>
+                      <AvatarFallback>
+                        {["JD", "MB", "AC"][item - 1]}
+                      </AvatarFallback>
                     </Avatar>
                     <div>
                       <p className="text-sm font-medium">
                         {
-                          ["Jean Dupont", "Marie Bernard", "Alex Caron"][item - 1]
+                          ["Jean Dupont", "Marie Bernard", "Alex Caron"][
+                            item - 1
+                          ]
                         }
                       </p>
                       <p className="text-xs text-gray-500">
-                        {
-                          ["Propriétaire", "Locataire", "Prospect"][item - 1]
-                        }
+                        {["Propriétaire", "Locataire", "Prospect"][item - 1]}
                       </p>
                     </div>
                   </div>
@@ -180,7 +201,7 @@ const DashboardPage: React.FC = () => {
               </div>
             </CardContent>
           </Card>
-          
+
           <Card>
             <CardHeader>
               <CardTitle>Biens disponibles</CardTitle>
@@ -190,16 +211,18 @@ const DashboardPage: React.FC = () => {
               <div className="grid grid-cols-2 gap-4">
                 <div className="bg-blue-50 p-4 rounded-lg text-center">
                   <h4 className="text-xs text-gray-500 mb-1">À Louer</h4>
-                  <p className="text-2xl font-bold text-immomali-blue">24</p>
+                  <p className="text-2xl font-bold text-ikasow-blue">24</p>
                 </div>
                 <div className="bg-green-50 p-4 rounded-lg text-center">
                   <h4 className="text-xs text-gray-500 mb-1">À Vendre</h4>
-                  <p className="text-2xl font-bold text-immomali-teal">18</p>
+                  <p className="text-2xl font-bold text-ikasow-teal">18</p>
                 </div>
               </div>
-              
+
               <div className="mt-4">
-                <h4 className="text-xs text-gray-500 mb-2">Taux d'occupation par type</h4>
+                <h4 className="text-xs text-gray-500 mb-2">
+                  Taux d'occupation par type
+                </h4>
                 <div className="space-y-2">
                   <div className="space-y-1">
                     <div className="flex items-center justify-between text-xs">
@@ -207,7 +230,10 @@ const DashboardPage: React.FC = () => {
                       <span>88%</span>
                     </div>
                     <div className="w-full h-2 bg-gray-100 rounded-full overflow-hidden">
-                      <div className="bg-immomali-lightBlue h-full" style={{ width: "88%" }}></div>
+                      <div
+                        className="bg-ikasow-lightBlue h-full"
+                        style={{ width: "88%" }}
+                      ></div>
                     </div>
                   </div>
                   <div className="space-y-1">
@@ -216,7 +242,10 @@ const DashboardPage: React.FC = () => {
                       <span>96%</span>
                     </div>
                     <div className="w-full h-2 bg-gray-100 rounded-full overflow-hidden">
-                      <div className="bg-immomali-blue h-full" style={{ width: "96%" }}></div>
+                      <div
+                        className="bg-ikasow-blue h-full"
+                        style={{ width: "96%" }}
+                      ></div>
                     </div>
                   </div>
                   <div className="space-y-1">
@@ -225,14 +254,17 @@ const DashboardPage: React.FC = () => {
                       <span>74%</span>
                     </div>
                     <div className="w-full h-2 bg-gray-100 rounded-full overflow-hidden">
-                      <div className="bg-immomali-teal h-full" style={{ width: "74%" }}></div>
+                      <div
+                        className="bg-ikasow-teal h-full"
+                        style={{ width: "74%" }}
+                      ></div>
                     </div>
                   </div>
                 </div>
               </div>
             </CardContent>
           </Card>
-          
+
           <Card>
             <CardHeader>
               <CardTitle>Calendrier</CardTitle>
@@ -243,7 +275,9 @@ const DashboardPage: React.FC = () => {
                 {[1, 2, 3, 4].map((item) => (
                   <div key={item} className="flex items-start space-x-4">
                     <div className="bg-gray-100 p-2 rounded-lg text-center min-w-14">
-                      <p className="text-xs text-gray-500">{["Lun", "Mar", "Mer", "Jeu"][item - 1]}</p>
+                      <p className="text-xs text-gray-500">
+                        {["Lun", "Mar", "Mer", "Jeu"][item - 1]}
+                      </p>
                       <p className="text-lg font-bold">{item + 14}</p>
                     </div>
                     <div>
@@ -253,7 +287,7 @@ const DashboardPage: React.FC = () => {
                             "Visite Appartement 302",
                             "Signature de bail",
                             "État des lieux",
-                            "Réunion copropriété"
+                            "Réunion copropriété",
                           ][item - 1]
                         }
                       </p>
@@ -263,7 +297,7 @@ const DashboardPage: React.FC = () => {
                             "14:00 - M. Lambert",
                             "10:30 - Mme Robins",
                             "09:00 - Résidence Fleurie",
-                            "15:30 - Immeuble Bellevue"
+                            "15:30 - Immeuble Bellevue",
                           ][item - 1]
                         }
                       </p>
@@ -280,7 +314,7 @@ const DashboardPage: React.FC = () => {
 };
 
 // Import components used in the Dashboard
-import { Badge } from '@/components/ui/badge';
-import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { Badge } from "@/components/ui/badge";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 
 export default DashboardPage;
