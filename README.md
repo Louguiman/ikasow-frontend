@@ -1,73 +1,142 @@
-# Welcome to your Lovable project
+# 🏠 Ikasow Property Portal
 
-## Project info
+A modern, responsive property management platform built with React, TypeScript, and Vite. This application provides a comprehensive solution for property listings, management, and real estate operations.
 
-**URL**: https://lovable.dev/projects/1cd864ce-894b-4390-aa90-2189a1679082
+## ✨ Features
 
-## How can I edit this code?
+- 🔐 User Authentication & Authorization
+- 🏢 Property Listings with Advanced Filtering
+- 📱 Responsive Design for All Devices
+- 📊 Interactive Dashboards
+- 🔄 Real-time Updates
+- 📝 Property Management Tools
+- 📱 Mobile-First Approach
 
-There are several ways of editing your application.
+## 🚀 Tech Stack
 
-**Use Lovable**
+### Frontend
+- ⚡ [Vite](https://vitejs.dev/) - Next Generation Frontend Tooling
+- ⚛️ [React 18](https://reactjs.org/) - A JavaScript library for building user interfaces
+- 💅 [Tailwind CSS](https://tailwindcss.com/) - A utility-first CSS framework
+- 🎨 [shadcn/ui](https://ui.shadcn.com/) - Beautifully designed components
+- 📊 [Recharts](https://recharts.org/) - Chart library built on React components
+- 🔄 [TanStack Query](https://tanstack.com/query/latest) - Data synchronization
+- 📝 [React Hook Form](https://react-hook-form.com/) - Form validation
+- 📅 [date-fns](https://date-fns.org/) - Date utility library
 
-Simply visit the [Lovable Project](https://lovable.dev/projects/1cd864ce-894b-4390-aa90-2189a1679082) and start prompting.
+### Backend
+- 🐘 [PostgreSQL](https://www.postgresql.org/) - Primary database
+- 🔄 [Supabase](https://supabase.com/) - Backend as a Service
+- 🔄 [Redis](https://redis.io/) - Caching & real-time features
+- 🚀 [Node.js](https://nodejs.org/) - JavaScript runtime
 
-Changes made via Lovable will be committed automatically to this repo.
+### DevOps
+- 🐳 [Docker](https://www.docker.com/) - Containerization
+- 🚢 [Docker Compose](https://docs.docker.com/compose/) - Multi-container orchestration
+- 🔄 [Nginx](https://www.nginx.com/) - Reverse proxy & load balancing
+- 🔒 [Let's Encrypt](https://letsencrypt.org/) - SSL/TLS certificates
 
-**Use your preferred IDE**
+## 🛠️ Prerequisites
 
-If you want to work locally using your own IDE, you can clone this repo and push changes. Pushed changes will also be reflected in Lovable.
+- [Node.js](https://nodejs.org/) (v18 or later)
+- [pnpm](https://pnpm.io/) (v8 or later)
+- [Docker](https://www.docker.com/) (v20 or later) & [Docker Compose](https://docs.docker.com/compose/install/)
+- [Git](https://git-scm.com/)
 
-The only requirement is having Node.js & npm installed - [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating)
+## 🚀 Getting Started
 
-Follow these steps:
+### Development
 
-```sh
-# Step 1: Clone the repository using the project's Git URL.
-git clone <YOUR_GIT_URL>
+1. **Clone the repository**
+   ```bash
+   git clone https://github.com/your-username/ikasow-property-portal.git
+   cd ikasow-property-portal
+   ```
 
-# Step 2: Navigate to the project directory.
-cd <YOUR_PROJECT_NAME>
+2. **Install dependencies**
+   ```bash
+   pnpm install
+   ```
 
-# Step 3: Install the necessary dependencies.
-npm i
+3. **Set up environment variables**
+   ```bash
+   cp .env.example .env.local
+   # Update the environment variables in .env.local
+   ```
 
-# Step 4: Start the development server with auto-reloading and an instant preview.
-npm run dev
+4. **Start the development server**
+   ```bash
+   pnpm dev
+   ```
+   The application will be available at `http://localhost:5173`
+
+### Production Deployment
+
+1. **Build the application**
+   ```bash
+   pnpm build
+   ```
+
+2. **Start the production server**
+   ```bash
+   pnpm preview
+   ```
+   The production build will be available at `http://localhost:4173`
+
+## 🐳 Docker Deployment
+
+### Development
+
+```bash
+docker-compose -f docker-compose.dev.yml up --build
 ```
 
-**Edit a file directly in GitHub**
+### Production
 
-- Navigate to the desired file(s).
-- Click the "Edit" button (pencil icon) at the top right of the file view.
-- Make your changes and commit the changes.
+1. **Build and start the containers**
+   ```bash
+   docker-compose -f docker-compose.prod.yml up --build -d
+   ```
 
-**Use GitHub Codespaces**
+2. **View the logs**
+   ```bash
+   docker-compose -f docker-compose.prod.yml logs -f
+   ```
 
-- Navigate to the main page of your repository.
-- Click on the "Code" button (green button) near the top right.
-- Select the "Codespaces" tab.
-- Click on "New codespace" to launch a new Codespace environment.
-- Edit files directly within the Codespace and commit and push your changes once you're done.
+The application will be available at:
+- Landing Page: `https://ikasow.com`
+- Main Application: `https://app.ikasow.com`
+- API: `https://api.ikasow.com`
+- PGAdmin: `https://pgadmin.ikasow.com`
 
-## What technologies are used for this project?
+## 📂 Project Structure
 
-This project is built with:
+```
+src/
+├── components/     # Reusable UI components
+├── contexts/      # React context providers
+├── hooks/         # Custom React hooks
+├── lib/           # Utility functions and configurations
+├── pages/         # Application pages
+├── styles/        # Global styles and Tailwind configuration
+└── types/         # TypeScript type definitions
+```
 
-- Vite
-- TypeScript
-- React
-- shadcn-ui
-- Tailwind CSS
+## 🤝 Contributing
 
-## How can I deploy this project?
+1. Fork the project
+2. Create your feature branch (`git checkout -b feature/AmazingFeature`)
+3. Commit your changes (`git commit -m 'Add some AmazingFeature'`)
+4. Push to the branch (`git push origin feature/AmazingFeature`)
+5. Open a Pull Request
 
-Simply open [Lovable](https://lovable.dev/projects/1cd864ce-894b-4390-aa90-2189a1679082) and click on Share -> Publish.
+## 📄 License
 
-## Can I connect a custom domain to my Lovable project?
+This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
 
-Yes, you can!
+## 🙏 Acknowledgments
 
-To connect a domain, navigate to Project > Settings > Domains and click Connect Domain.
-
-Read more here: [Setting up a custom domain](https://docs.lovable.dev/tips-tricks/custom-domain#step-by-step-guide)
+- [shadcn/ui](https://ui.shadcn.com/) for the beautiful components
+- [Vite](https://vitejs.dev/) for the amazing development experience
+- [Tailwind CSS](https://tailwindcss.com/) for the utility-first CSS
+- [Supabase](https://supabase.com/) for the amazing backend services
