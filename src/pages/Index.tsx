@@ -31,7 +31,7 @@ const Index: React.FC = () => {
         <div className="container mx-auto px-6 py-4 flex items-center justify-between">
           <div className="flex items-center space-x-2">
             <img
-              src="assets/img/logo/logo-ikasow.svg"
+              src="assets/img/logo/logo-ikasow.webp"
               alt="logo"
               style={{ width: "180px", height: "auto" }}
             />

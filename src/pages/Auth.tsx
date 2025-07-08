@@ -151,6 +151,13 @@ const Auth = () => {
 
       <div className="md:w-1/2 p-10 flex items-center justify-center">
         <div className="w-full max-w-md">
+          <div className="flex items-center mb-8  justify-center">
+            <img
+              src="assets/img/logo/logo-ikasow.svg"
+              alt="logo"
+              style={{ width: "350px", height: "auto" }}
+            />
+          </div>
           <Tabs
             defaultValue="login"
             value={activeTab}
