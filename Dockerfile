@@ -7,8 +7,7 @@ WORKDIR /app
 ARG VITE_API_BASE_URL=http://localhost:3000
 ENV VITE_API_BASE_URL=$VITE_API_BASE_URL
 
-# Set environment to production
-ENV NODE_ENV=production
+
 
 # Copy package files
 COPY package*.json ./
