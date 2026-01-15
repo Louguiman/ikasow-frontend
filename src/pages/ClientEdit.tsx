@@ -1,22 +1,20 @@
 import React from "react";
 import { useParams } from "react-router-dom";
 import DashboardLayout from "@/components/layout/DashboardLayout";
-import TenantForm from "@/components/client/TenantForm";
-import { fetchTenantById } from "@/lib/api/tenants";
+import ClientForm from "@/components/client/ClientForm";
 import { Loader2 } from "lucide-react";
-import { useQuery } from "@tanstack/react-query";
+import { useGetClientByIdQuery } from "@/store/api/clientsApi";
 
 const ClientEdit: React.FC = () => {
   const { id } = useParams<{ id: string }>();
 
+  // Use RTK Query to fetch client
   const {
-    data: tenant,
+    data: client,
     isLoading,
     error,
-  } = useQuery({
-    queryKey: ["tenant", id],
-    queryFn: () => (id ? fetchTenantById(id) : null),
-    enabled: !!id,
+  } = useGetClientByIdQuery(id || '', {
+    skip: !id,
   });
 
   if (isLoading) {
@@ -30,7 +28,7 @@ const ClientEdit: React.FC = () => {
     );
   }
 
-  if (error || !tenant) {
+  if (error || !client) {
     return (
       <DashboardLayout>
         <div className="bg-red-50 text-red-700 p-4 rounded-md">
@@ -44,7 +42,7 @@ const ClientEdit: React.FC = () => {
   return (
     <DashboardLayout>
       <div className="space-y-6">
-        <TenantForm initialData={tenant} isEditing={true} />
+        <ClientForm initialData={client} isEditing={true} />
       </div>
     </DashboardLayout>
   );

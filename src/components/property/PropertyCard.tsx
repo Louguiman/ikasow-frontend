@@ -1,4 +1,5 @@
 import React from "react";
+import { Link, useNavigate } from "react-router-dom";
 import {
   Card,
   CardContent,
@@ -38,6 +39,8 @@ export interface PropertyProps {
 }
 
 const PropertyCard: React.FC<{ property: PropertyProps }> = ({ property }) => {
+  const navigate = useNavigate();
+
   const formatPrice = (price: number) => {
     return (
       price.toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ") +
@@ -105,7 +108,12 @@ const PropertyCard: React.FC<{ property: PropertyProps }> = ({ property }) => {
       <CardHeader className="pb-2">
         <div className="flex justify-between items-start">
           <div>
-            <h3 className="text-lg font-semibold truncate">{property.title}</h3>
+            <h3
+              className="text-lg font-semibold truncate cursor-pointer hover:text-ikasow-blue transition-colors"
+              onClick={() => navigate(`/admin/properties/${property.id}`)}
+            >
+              {property.title}
+            </h3>
             <p className="text-muted-foreground text-sm flex items-center mt-1">
               <MapPin className="h-3.5 w-3.5 mr-1" /> {property.city}
             </p>
@@ -180,7 +188,11 @@ const PropertyCard: React.FC<{ property: PropertyProps }> = ({ property }) => {
       </CardContent>
 
       <CardFooter className="flex justify-between">
-        <Button variant="outline" size="sm">
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => navigate(`/admin/properties/${property.id}`)}
+        >
           Détails
         </Button>
         <Button size="sm" className="bg-ikasow-blue hover:bg-ikasow-navy">

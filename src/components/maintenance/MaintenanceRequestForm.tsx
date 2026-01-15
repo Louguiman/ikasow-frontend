@@ -4,25 +4,26 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent } from '@/components/ui/card';
-import { 
-  Select, 
-  SelectContent, 
-  SelectItem, 
-  SelectTrigger, 
-  SelectValue 
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue
 } from '@/components/ui/select';
 import { toast } from 'sonner';
-import { 
-  MaintenanceRequestCreateInput,
-  updateMaintenanceRequest,
-  getMaintenanceStatusOptions,
-  getMaintenancePriorityOptions 
-} from '@/lib/api/maintenance';
-import { fetchProperties } from '@/lib/api/properties';
-import { fetchLeases } from '@/lib/api/leases';
-import { useQuery } from '@tanstack/react-query';
-import { Save, ArrowLeft } from 'lucide-react';
-import { useForm, Controller } from 'react-hook-form';
+import {
+  useGetPropertiesQuery
+} from '@/store/api/propertiesApi';
+import { useGetTenantsQuery } from '@/store/api/tenantsApi';
+import {
+  useCreateServiceRequestMutation,
+  useUpdateServiceRequestMutation,
+  ServiceRequestStatus,
+  ServiceRequestPriority
+} from '@/store/api/serviceRequestsApi';
+import { Save, ArrowLeft, Loader2 } from 'lucide-react';
+import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import {
@@ -33,109 +34,101 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
-import { createMaintenanceRequest } from '@/lib/api/maintenance';
 
 // Maintenance request form validation schema
 const maintenanceSchema = z.object({
-  property_id: z.string().uuid({ message: "Une propriété doit être sélectionnée" }),
-  tenant_id: z.string().uuid().nullable(),
-  title: z.string().min(3, { message: "Le titre doit contenir au moins 3 caractères" }),
+  propertyId: z.string().uuid({ message: "Une propriété doit être sélectionnée" }),
+  tenantId: z.string().uuid({ message: "Un locataire doit être sélectionné" }),
+  title: z.string().min(5, { message: "Le titre doit contenir au moins 5 caractères" }),
   description: z.string().min(10, { message: "La description doit contenir au moins 10 caractères" }),
-  priority: z.string().min(1, { message: "La priorité est requise" }),
-  status: z.string().min(1, { message: "Le statut est requis" })
+  priority: z.nativeEnum(ServiceRequestPriority),
+  status: z.nativeEnum(ServiceRequestStatus),
 });
 
 type MaintenanceFormValues = z.infer<typeof maintenanceSchema>;
 
 interface MaintenanceRequestFormProps {
-  initialData?: MaintenanceRequestCreateInput & { id?: string };
+  initialData?: any;
   isEditing?: boolean;
 }
 
-const MaintenanceRequestForm: React.FC<MaintenanceRequestFormProps> = ({ 
-  initialData, 
-  isEditing = false 
+const STATUS_OPTIONS = [
+  { label: "En attente", value: ServiceRequestStatus.PENDING },
+  { label: "En cours", value: ServiceRequestStatus.IN_PROGRESS },
+  { label: "Terminé", value: ServiceRequestStatus.COMPLETED },
+  { label: "Annulé", value: ServiceRequestStatus.CANCELLED }
+];
+
+const PRIORITY_OPTIONS = [
+  { label: "Basse", value: ServiceRequestPriority.LOW },
+  { label: "Moyenne", value: ServiceRequestPriority.MEDIUM },
+  { label: "Haute", value: ServiceRequestPriority.HIGH },
+  { label: "Urgente", value: ServiceRequestPriority.URGENT }
+];
+
+const MaintenanceRequestForm: React.FC<MaintenanceRequestFormProps> = ({
+  initialData,
+  isEditing = false
 }) => {
   const navigate = useNavigate();
-  const [loading, setLoading] = React.useState(false);
 
   // Initialize the form
   const form = useForm<MaintenanceFormValues>({
     resolver: zodResolver(maintenanceSchema),
     defaultValues: {
-      property_id: '',
-      tenant_id: null,
+      propertyId: '',
+      tenantId: '',
       title: '',
       description: '',
-      priority: 'Moyenne',
-      status: 'Nouveau'
+      priority: ServiceRequestPriority.MEDIUM,
+      status: ServiceRequestStatus.PENDING,
     },
   });
 
   // Fetch properties for the dropdown
-  const { data: properties } = useQuery({
-    queryKey: ['properties'],
-    queryFn: () => fetchProperties({}),
-  });
+  const { data: propertiesData } = useGetPropertiesQuery({ page: 1, limit: 100 });
+  const properties = propertiesData?.data || [];
 
-  // Fetch active leases to get tenants
-  const { data: leases } = useQuery({
-    queryKey: ['leases'],
-    queryFn: () => fetchLeases({ status: 'Actif' }),
-  });
+  // Fetch tenants
+  const { data: tenantsData } = useGetTenantsQuery({ page: 1, limit: 100 });
+  const tenants = tenantsData?.data || [];
+
+  // Mutations
+  const [createRequest, { isLoading: isCreating }] = useCreateServiceRequestMutation();
+  const [updateRequest, { isLoading: isUpdating }] = useUpdateServiceRequestMutation();
+
+  const loading = isCreating || isUpdating;
 
   // Initialize form data from props if available
   useEffect(() => {
     if (initialData) {
       form.reset({
-        property_id: initialData.property_id,
-        tenant_id: initialData.tenant_id,
-        title: initialData.title,
-        description: initialData.description,
-        priority: initialData.priority,
-        status: initialData.status
+        propertyId: initialData.propertyId || '',
+        tenantId: initialData.tenantId || '',
+        title: initialData.title || '',
+        description: initialData.description || '',
+        priority: initialData.priority || ServiceRequestPriority.MEDIUM,
+        status: initialData.status || ServiceRequestStatus.PENDING,
       });
     }
   }, [initialData, form]);
 
   const onSubmit = async (values: MaintenanceFormValues) => {
-    setLoading(true);
-
     try {
       if (isEditing && initialData?.id) {
-        // Update existing maintenance request
-        const result = await updateMaintenanceRequest(initialData.id, values as MaintenanceRequestCreateInput);
-        if (result) {
-          toast.success("Demande de maintenance mise à jour avec succès");
-          navigate(`/maintenance/${initialData.id}`);
-        }
+        await updateRequest({ id: initialData.id, data: values }).unwrap();
+        toast.success("Demande de maintenance mise à jour avec succès");
+        navigate(`/maintenance/${initialData.id}`);
       } else {
-        // Create new maintenance request - Ensure all required fields are provided
-        const maintenanceData: MaintenanceRequestCreateInput = {
-          property_id: values.property_id,
-          tenant_id: values.tenant_id,
-          title: values.title,
-          description: values.description,
-          priority: values.priority,
-          status: values.status
-        };
-        
-        const result = await createMaintenanceRequest(maintenanceData);
-        if (result) {
-          toast.success("Demande de maintenance créée avec succès");
-          navigate(`/maintenance/${result.id}`);
-        }
+        const result = await createRequest(values).unwrap();
+        toast.success("Demande de maintenance créée avec succès");
+        navigate(`/maintenance/${result.id}`);
       }
-    } catch (error) {
+    } catch (error: any) {
       console.error("Error submitting maintenance form:", error);
-      toast.error("Une erreur est survenue lors de l'enregistrement de la demande");
-    } finally {
-      setLoading(false);
+      toast.error(error?.data?.message || "Une erreur est survenue lors de l'enregistrement");
     }
   };
-
-  const statusOptions = getMaintenanceStatusOptions();
-  const priorityOptions = getMaintenancePriorityOptions();
 
   return (
     <Card>
@@ -143,9 +136,9 @@ const MaintenanceRequestForm: React.FC<MaintenanceRequestFormProps> = ({
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
             <div className="flex items-center mb-6">
-              <Button 
-                type="button" 
-                variant="ghost" 
+              <Button
+                type="button"
+                variant="ghost"
                 onClick={() => navigate('/maintenance')}
                 className="mr-2"
               >
@@ -153,20 +146,19 @@ const MaintenanceRequestForm: React.FC<MaintenanceRequestFormProps> = ({
                 Retour
               </Button>
               <h2 className="text-xl font-semibold">
-                {isEditing ? 'Modifier la demande de maintenance' : 'Créer une demande de maintenance'}
+                {isEditing ? 'Modifier la demande' : 'Nouvelle demande de maintenance'}
               </h2>
             </div>
 
             <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
               <FormField
                 control={form.control}
-                name="property_id"
+                name="propertyId"
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Propriété</FormLabel>
                     <Select
                       onValueChange={field.onChange}
-                      defaultValue={field.value}
                       value={field.value}
                     >
                       <FormControl>
@@ -175,9 +167,9 @@ const MaintenanceRequestForm: React.FC<MaintenanceRequestFormProps> = ({
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        {properties?.map((property) => (
+                        {properties.map((property) => (
                           <SelectItem key={property.id} value={property.id}>
-                            {property.title} - {property.address}, {property.city}
+                            {property.title} - {property.city}
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -189,14 +181,13 @@ const MaintenanceRequestForm: React.FC<MaintenanceRequestFormProps> = ({
 
               <FormField
                 control={form.control}
-                name="tenant_id"
+                name="tenantId"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Locataire (Optionnel)</FormLabel>
+                    <FormLabel>Locataire</FormLabel>
                     <Select
-                      onValueChange={val => field.onChange(val === 'none' ? null : val)}
-                      defaultValue={field.value === null ? 'none' : field.value}
-                      value={field.value === null ? 'none' : field.value}
+                      onValueChange={field.onChange}
+                      value={field.value}
                     >
                       <FormControl>
                         <SelectTrigger>
@@ -204,10 +195,9 @@ const MaintenanceRequestForm: React.FC<MaintenanceRequestFormProps> = ({
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        <SelectItem value="none">Aucun locataire</SelectItem>
-                        {leases?.map((lease) => (
-                          <SelectItem key={lease.tenant_id} value={lease.tenant_id}>
-                            {lease.tenant?.first_name} {lease.tenant?.last_name}
+                        {tenants.map((tenant) => (
+                          <SelectItem key={tenant.id} value={tenant.id}>
+                            {tenant.firstName} {tenant.lastName}
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -225,7 +215,6 @@ const MaintenanceRequestForm: React.FC<MaintenanceRequestFormProps> = ({
                     <FormLabel>Priorité</FormLabel>
                     <Select
                       onValueChange={field.onChange}
-                      defaultValue={field.value}
                       value={field.value}
                     >
                       <FormControl>
@@ -234,7 +223,7 @@ const MaintenanceRequestForm: React.FC<MaintenanceRequestFormProps> = ({
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        {priorityOptions.map((option) => (
+                        {PRIORITY_OPTIONS.map((option) => (
                           <SelectItem key={option.value} value={option.value}>
                             {option.label}
                           </SelectItem>
@@ -246,34 +235,35 @@ const MaintenanceRequestForm: React.FC<MaintenanceRequestFormProps> = ({
                 )}
               />
 
-              <FormField
-                control={form.control}
-                name="status"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Statut</FormLabel>
-                    <Select
-                      onValueChange={field.onChange}
-                      defaultValue={field.value}
-                      value={field.value}
-                    >
-                      <FormControl>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Sélectionnez un statut" />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        {statusOptions.map((option) => (
-                          <SelectItem key={option.value} value={option.value}>
-                            {option.label}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+              {isEditing && (
+                <FormField
+                  control={form.control}
+                  name="status"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Statut</FormLabel>
+                      <Select
+                        onValueChange={field.onChange}
+                        value={field.value}
+                      >
+                        <FormControl>
+                          <SelectTrigger>
+                            <SelectValue placeholder="Statut de la demande" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          {STATUS_OPTIONS.map((option) => (
+                            <SelectItem key={option.value} value={option.value}>
+                              {option.label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              )}
             </div>
 
             <FormField
@@ -283,7 +273,7 @@ const MaintenanceRequestForm: React.FC<MaintenanceRequestFormProps> = ({
                 <FormItem>
                   <FormLabel>Titre</FormLabel>
                   <FormControl>
-                    <Input placeholder="Titre de la demande" {...field} />
+                    <Input placeholder="Ex: Problème de chauffage / Fuite d'eau" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -295,10 +285,10 @@ const MaintenanceRequestForm: React.FC<MaintenanceRequestFormProps> = ({
               name="description"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Description</FormLabel>
+                  <FormLabel>Description détaillée</FormLabel>
                   <FormControl>
                     <Textarea
-                      placeholder="Décrivez le problème en détail..."
+                      placeholder="Décrivez précisément le problème rencontré..."
                       rows={5}
                       {...field}
                     />
@@ -309,18 +299,23 @@ const MaintenanceRequestForm: React.FC<MaintenanceRequestFormProps> = ({
             />
 
             <div className="flex justify-end space-x-2 pt-4">
-              <Button 
-                type="button" 
-                variant="outline" 
+              <Button
+                type="button"
+                variant="outline"
                 onClick={() => navigate('/maintenance')}
+                disabled={loading}
               >
                 Annuler
               </Button>
-              <Button 
-                type="submit" 
+              <Button
+                type="submit"
                 disabled={loading}
               >
-                <Save className="mr-2 h-4 w-4" />
+                {loading ? (
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                ) : (
+                  <Save className="mr-2 h-4 w-4" />
+                )}
                 {isEditing ? 'Mettre à jour' : 'Enregistrer'}
               </Button>
             </div>

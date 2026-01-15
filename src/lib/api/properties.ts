@@ -7,6 +7,11 @@ export interface PropertyCreateInput extends Omit<PropertyProps, 'id'> {
   owner_id?: string;
   description?: string;
   postal_code?: string;
+  seo_title?: string;
+  seo_description?: string;
+  seo_keywords?: string;
+  slug?: string;
+  published_at?: string;
 }
 
 export interface PropertyUpdateInput extends Partial<PropertyCreateInput> {}
@@ -117,6 +122,11 @@ export const fetchPropertyById = async (id: string) => {
       description: data.description,
       postal_code: data.postal_code,
       owner_id: data.owner_id,
+      seo_title: (data as any).seo_title,
+      seo_description: (data as any).seo_description,
+      seo_keywords: (data as any).seo_keywords,
+      slug: (data as any).slug,
+      published_at: (data as any).published_at,
       images: data.property_images?.map(img => ({
         id: img.id,
         url: img.image_url,
@@ -305,3 +315,121 @@ export const getPropertyTypeOptions = () => [
   { label: "Terrain", value: "Terrain" },
   { label: "Autre", value: "Autre" }
 ];
+
+/**
+ * Validate property for publishing
+ */
+const validatePropertyForPublishing = (property: any): { valid: boolean; errors: string[] } => {
+  const errors: string[] = [];
+
+  if (!property.title || property.title.trim() === '') {
+    errors.push("Le titre est requis");
+  }
+
+  if (!property.description || property.description.trim() === '') {
+    errors.push("La description est requise");
+  }
+
+  if (!property.price || property.price <= 0) {
+    errors.push("Le prix doit être supérieur à 0");
+  }
+
+  if (!property.address || property.address.trim() === '') {
+    errors.push("L'adresse est requise");
+  }
+
+  if (!property.city || property.city.trim() === '') {
+    errors.push("La ville est requise");
+  }
+
+  // Check if property has at least one image
+  const hasImage = property.imageUrl || (property.images && property.images.length > 0);
+  if (!hasImage) {
+    errors.push("Au moins une image est requise");
+  }
+
+  return {
+    valid: errors.length === 0,
+    errors
+  };
+};
+
+/**
+ * Publish a property
+ */
+export const publishProperty = async (id: string) => {
+  try {
+    // First, fetch the property to validate it
+    const property = await fetchPropertyById(id);
+    
+    if (!property) {
+      toast.error("Bien immobilier introuvable");
+      return null;
+    }
+
+    // Validate the property
+    const validation = validatePropertyForPublishing(property);
+    
+    if (!validation.valid) {
+      const errorMessage = "Impossible de publier ce bien. Champs manquants:\n" + 
+                          validation.errors.join("\n");
+      toast.error(errorMessage, {
+        duration: 5000,
+      });
+      return null;
+    }
+
+    const { data, error } = await supabase
+      .from('properties')
+      .update({ 
+        status: 'published',
+        published_at: new Date().toISOString()
+      })
+      .eq('id', id)
+      .select()
+      .single();
+
+    if (error) {
+      console.error("Error publishing property:", error);
+      toast.error("Impossible de publier ce bien immobilier");
+      return null;
+    }
+
+    toast.success("Bien immobilier publié avec succès");
+    return data;
+  } catch (error) {
+    console.error("Exception publishing property:", error);
+    toast.error("Une erreur est survenue lors de la publication du bien");
+    return null;
+  }
+};
+
+/**
+ * Unpublish a property
+ */
+export const unpublishProperty = async (id: string) => {
+  try {
+    const { data, error } = await supabase
+      .from('properties')
+      .update({ 
+        status: 'draft',
+        published_at: null
+      })
+      .eq('id', id)
+      .select()
+      .single();
+
+    if (error) {
+      console.error("Error unpublishing property:", error);
+      toast.error("Impossible de dépublier ce bien immobilier");
+      return null;
+    }
+
+    toast.success("Bien immobilier dépublié avec succès");
+    return data;
+  } catch (error) {
+    console.error("Exception unpublishing property:", error);
+    toast.error("Une erreur est survenue lors de la dépublication du bien");
+    return null;
+  }
+};

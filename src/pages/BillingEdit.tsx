@@ -1,22 +1,26 @@
 import React from "react";
-import { useParams } from "react-router-dom";
+import { useParams, useNavigate } from "react-router-dom";
 import DashboardLayout from "@/components/layout/DashboardLayout";
-import PaymentForm from "@/components/payment/PaymentForm";
-import { fetchPaymentById } from "@/lib/api/payments";
-import { Loader2 } from "lucide-react";
-import { useQuery } from "@tanstack/react-query";
+import InvoiceForm from "@/components/payment/InvoiceForm";
+import { Loader2, AlertCircle, ArrowLeft } from "lucide-react";
+import { useGetInvoiceByIdQuery } from "@/store/api/invoicesApi";
+import { usePermissions } from "@/hooks/usePermissions";
+import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { show403Toast } from "@/lib/errorHandling";
 
 const BillingEdit: React.FC = () => {
   const { id } = useParams<{ id: string }>();
+  const navigate = useNavigate();
+  const { canManageInvoices } = usePermissions();
 
+  // Use RTK Query to fetch invoice
   const {
-    data: payment,
+    data: invoice,
     isLoading,
     error,
-  } = useQuery({
-    queryKey: ["payment", id],
-    queryFn: () => (id ? fetchPaymentById(id) : null),
-    enabled: !!id,
+  } = useGetInvoiceByIdQuery(id || '', {
+    skip: !id,
   });
 
   if (isLoading) {
@@ -25,19 +29,69 @@ const BillingEdit: React.FC = () => {
         <div className="flex justify-center items-center py-12">
           <Loader2 className="h-8 w-8 animate-spin text-ikasow-blue" />
           <span className="ml-2 text-ikasow-blue">
-            Chargement du paiement...
+            Chargement de la facture...
           </span>
         </div>
       </DashboardLayout>
     );
   }
 
-  if (error || !payment) {
+  if (error || !invoice) {
     return (
       <DashboardLayout>
         <div className="bg-red-50 text-red-700 p-4 rounded-md">
-          Ce paiement n'a pas pu être trouvé ou vous n'êtes pas autorisé à le
-          modifier.
+          {(() => {
+            // Handle 403 errors specifically
+            if (error && 'status' in error && error.status === 403) {
+              return "Vous n'avez pas les permissions nécessaires pour accéder à cette facture.";
+            }
+            return "Cette facture n'a pas pu être trouvée ou vous n'êtes pas autorisé à la modifier.";
+          })()}
+        </div>
+      </DashboardLayout>
+    );
+  }
+
+  // If user doesn't have permission, show access denied message
+  if (!canManageInvoices) {
+    return (
+      <DashboardLayout>
+        <div className="space-y-6">
+          <div className="flex items-center justify-between">
+            <h1 className="text-2xl font-bold tracking-tight">
+              Modifier la facture
+            </h1>
+          </div>
+          <Card>
+            <CardContent className="pt-6">
+              <div className="flex flex-col items-center justify-center py-12 text-center">
+                <div className="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mb-4">
+                  <AlertCircle className="h-8 w-8 text-red-600" />
+                </div>
+                <h3 className="text-lg font-medium text-gray-900">
+                  Accès refusé
+                </h3>
+                <p className="mt-2 text-sm text-gray-500 max-w-md">
+                  Vous n'avez pas les permissions nécessaires pour modifier des factures.
+                  Seuls les administrateurs et comptables peuvent effectuer cette action.
+                </p>
+                <div className="flex gap-2 mt-6">
+                  <Button
+                    variant="outline"
+                    onClick={() => navigate('/billing')}
+                  >
+                    <ArrowLeft className="mr-2 h-4 w-4" />
+                    Retour à la liste
+                  </Button>
+                  <Button
+                    onClick={() => navigate(`/billing/${id}`)}
+                  >
+                    Voir les détails
+                  </Button>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
         </div>
       </DashboardLayout>
     );
@@ -46,12 +100,7 @@ const BillingEdit: React.FC = () => {
   return (
     <DashboardLayout>
       <div className="space-y-6">
-        <div className="flex items-center justify-between">
-          <h1 className="text-2xl font-bold tracking-tight">
-            Modifier le paiement
-          </h1>
-        </div>
-        <PaymentForm initialData={payment} isEditing={true} />
+        <InvoiceForm initialData={invoice} isEditing={true} />
       </div>
     </DashboardLayout>
   );

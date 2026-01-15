@@ -12,12 +12,14 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { toast } from "sonner";
-import { signIn } from "@/lib/auth";
+import { useLoginMutation } from "@/store/api/authApi";
+import { useAuth } from "@/contexts/AuthContext";
 import { Loader2 } from "lucide-react";
 
 const LoginForm: React.FC = () => {
   const navigate = useNavigate();
-  const [isLoading, setIsLoading] = useState(false);
+  const { setUser } = useAuth();
+  const [login, { isLoading }] = useLoginMutation();
   const [formData, setFormData] = useState({
     email: "",
     password: "",
@@ -30,26 +32,29 @@ const LoginForm: React.FC = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setIsLoading(true);
 
     try {
-      const { user, error } = await signIn({
+      const result = await login({
         email: formData.email,
         password: formData.password,
-      });
+      }).unwrap();
 
-      if (error) {
-        console.error("Login error:", error);
+      // Update auth context with user data
+      setUser(result.user);
+
+      toast.success(`Bienvenue, ${result.user.firstName} ${result.user.lastName}!`);
+      navigate("/dashboard");
+    } catch (error: any) {
+      console.error("Login error:", error);
+      
+      // Error is already handled by the API client interceptor
+      // But we can add specific handling here if needed
+      if (error.status === 401) {
         toast.error("Email ou mot de passe incorrect.");
-      } else if (user) {
-        toast.success("Connexion réussie!");
-        navigate("/dashboard");
+      } else if (!error.status) {
+        // Network error or other issue not caught by interceptor
+        toast.error("Une erreur est survenue lors de la connexion.");
       }
-    } catch (error) {
-      console.error("Login exception:", error);
-      toast.error("Une erreur est survenue lors de la connexion.");
-    } finally {
-      setIsLoading(false);
     }
   };
 

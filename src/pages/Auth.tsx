@@ -5,7 +5,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth } from "@/contexts/AuthContext";
-import { signIn, signUp, testUsers } from "@/lib/auth";
+import { useLoginMutation, useRegisterMutation } from "@/store/api/authApi";
+import { toast } from "sonner";
 import { Building, Loader2, Info, UserIcon } from "lucide-react";
 import {
   Select,
@@ -31,10 +32,11 @@ import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 
 const Auth = () => {
-  const [isLoading, setIsLoading] = useState(false);
   const [activeTab, setActiveTab] = useState<string>("login");
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, setUser } = useAuth();
   const navigate = useNavigate();
+  const [login, { isLoading: isLoginLoading }] = useLoginMutation();
+  const [register, { isLoading: isRegisterLoading }] = useRegisterMutation();
 
   // Login form state
   const [loginEmail, setLoginEmail] = useState("");
@@ -54,27 +56,57 @@ const Auth = () => {
     }
   }, [isAuthenticated, navigate]);
 
+  // Test users for demo
+  const testUsers = [
+    {
+      email: "admin@ikasow.com",
+      password: "Password123!",
+      fullName: "Admin User",
+      userType: "admin",
+      description: "Accès complet à toutes les fonctionnalités",
+      avatar: "/avatars/admin.png"
+    },
+    {
+      email: "agent@ikasow.com",
+      password: "Password123!",
+      fullName: "Agent User",
+      userType: "agent",
+      description: "Gestion des propriétés et clients",
+      avatar: "/avatars/agent.png"
+    },
+    {
+      email: "accountant@ikasow.com",
+      password: "Password123!",
+      fullName: "Accountant User",
+      userType: "accountant",
+      description: "Gestion financière et facturation",
+      avatar: "/avatars/accountant.png"
+    }
+  ];
+
   // Load test user credentials
-  const handleSetTestUser = (user: (typeof testUsers)[0]) => {
+  const handleSetTestUser = (user: typeof testUsers[0]) => {
     setLoginEmail(user.email);
     setLoginPassword(user.password);
   };
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    setIsLoading(true);
 
     try {
-      const { user, error } = await signIn({
+      const result = await login({
         email: loginEmail,
         password: loginPassword,
-      });
+      }).unwrap();
 
-      if (user && !error) {
-        navigate("/dashboard");
+      setUser(result.user);
+      toast.success(`Bienvenue, ${result.user.firstName} ${result.user.lastName}!`);
+      navigate("/dashboard");
+    } catch (error: any) {
+      // Error already handled by API client interceptor
+      if (error.status === 401) {
+        toast.error("Email ou mot de passe incorrect.");
       }
-    } finally {
-      setIsLoading(false);
     }
   };
 
@@ -82,26 +114,45 @@ const Auth = () => {
     e.preventDefault();
 
     if (registerPassword !== registerConfirmPassword) {
-      // Display toast for password mismatch
+      toast.error("Les mots de passe ne correspondent pas.");
       return;
     }
 
-    setIsLoading(true);
+    if (registerPassword.length < 8) {
+      toast.error("Le mot de passe doit contenir au moins 8 caractères.");
+      return;
+    }
 
     try {
-      const { user, error } = await signUp({
+      // Split full name into first and last name
+      const nameParts = fullName.trim().split(' ');
+      const firstName = nameParts[0] || '';
+      const lastName = nameParts.slice(1).join(' ') || nameParts[0] || '';
+
+      // Map userType to backend role
+      const roleMap: Record<string, string> = {
+        'property_manager': 'agent',
+        'owner': 'client',
+        'tenant': 'tenant'
+      };
+
+      const result = await register({
         email: registerEmail,
         password: registerPassword,
-        fullName,
-        userType: userType as "admin" | "property_manager" | "owner" | "tenant",
-      });
+        firstName,
+        lastName,
+        role: roleMap[userType] || 'client'
+      }).unwrap();
 
-      if (user && !error) {
-        // Show success message, auto switch to login tab
-        setActiveTab("login");
+      toast.success("Inscription réussie! Vous pouvez maintenant vous connecter.");
+      setActiveTab("login");
+      setLoginEmail(registerEmail);
+      setLoginPassword(registerPassword);
+    } catch (error: any) {
+      // Error already handled by API client interceptor
+      if (error.status === 409) {
+        toast.error("Un compte avec cet email existe déjà.");
       }
-    } finally {
-      setIsLoading(false);
     }
   };
 
@@ -201,8 +252,8 @@ const Auth = () => {
                     required
                   />
                 </div>
-                <Button type="submit" className="w-full" disabled={isLoading}>
-                  {isLoading ? (
+                <Button type="submit" className="w-full" disabled={isLoginLoading}>
+                  {isLoginLoading ? (
                     <>
                       <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                       Connexion en cours...
@@ -344,8 +395,8 @@ const Auth = () => {
                     required
                   />
                 </div>
-                <Button type="submit" className="w-full" disabled={isLoading}>
-                  {isLoading ? (
+                <Button type="submit" className="w-full" disabled={isRegisterLoading}>
+                  {isRegisterLoading ? (
                     <>
                       <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                       Inscription en cours...

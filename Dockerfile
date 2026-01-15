@@ -3,22 +3,28 @@ FROM node:20-alpine AS build
 
 WORKDIR /app
 
+# Accept build arguments
+ARG VITE_API_BASE_URL=http://localhost:3000
+ENV VITE_API_BASE_URL=$VITE_API_BASE_URL
+
 # Set environment to production
 ENV NODE_ENV=production
 
 # Copy package files
 COPY package*.json ./
-COPY pnpm-lock.yaml* ./
 
-# Install dependencies
-RUN npm install -g pnpm && \
-    pnpm install --frozen-lockfile --prod=false
+# Install dependencies with retry logic and increased timeout
+RUN npm config set fetch-retry-mintimeout 20000 && \
+    npm config set fetch-retry-maxtimeout 120000 && \
+    npm config set fetch-timeout 300000 && \
+    npm install --legacy-peer-deps || \
+    (sleep 5 && npm install --legacy-peer-deps)
 
 # Copy source code
 COPY . .
 
 # Build the application
-RUN pnpm run build
+RUN npm run build
 
 # Production stage
 FROM nginx:stable-alpine

@@ -1,8 +1,8 @@
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap');
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
-@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap');
 
 @layer base {
   :root {
@@ -44,6 +44,10 @@
     --sidebar-accent-foreground: 210 40% 98%;
     --sidebar-border: 214 50% 30%;
     --sidebar-ring: 217.2 91.2% 59.8%;
+
+    /* Brand Colors */
+    --ikasow-blue: #1a2b4b;
+    --ikasow-gold: #c5a059;
   }
 
   .dark {
@@ -74,7 +78,7 @@
     --border: 217.2 32.6% 17.5%;
     --input: 217.2 32.6% 17.5%;
     --ring: 212.7 26.8% 83.9%;
-    
+
     --sidebar-background: 222.2 84% 4.9%;
     --sidebar-foreground: 210 40% 98%;
     --sidebar-primary: 43 74% 52%;
@@ -94,5 +98,42 @@
   body {
     @apply bg-background text-foreground;
     font-family: 'Poppins', sans-serif;
+  }
+}
+
+@media print {
+
+  .no-print,
+  nav,
+  header,
+  aside,
+  button,
+  .sidebar-container,
+  [role="navigation"] {
+    display: none !important;
+  }
+
+  body {
+    background-color: white !important;
+    color: black !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  .print-only {
+    display: block !important;
+  }
+
+  main {
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+    top: 0 !important;
+    left: 0 !important;
+  }
+
+  .card {
+    border: none !important;
+    box-shadow: none !important;
   }
 }

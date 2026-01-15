@@ -1,9 +1,10 @@
 import React from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Bell, Search, Settings, LogOut, User, CreditCard } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { signOut } from "@/lib/auth";
+import { UserRole } from "@/lib/permissions";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   DropdownMenu,
@@ -13,6 +14,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+
+import NotificationBell from "./NotificationBell";
 
 const Header: React.FC = () => {
   const { user, userType } = useAuth();
@@ -32,13 +35,15 @@ const Header: React.FC = () => {
       .toUpperCase();
   };
 
-  const isAdmin = userType === "admin";
-  const isPropManager = userType === "property_manager";
+  const isAdmin = userType === UserRole.PLATFORM_ADMIN || userType === UserRole.ADMIN;
+  const isAgent = userType === UserRole.AGENT;
 
   return (
     <header className="bg-white shadow-sm h-16 flex items-center justify-between px-6 border-b">
       <div className="flex items-center">
-        <div className="text-2xl font-bold text-ikasow-blue">IKASOW</div>
+        <Link to="/dashboard" className="text-2xl font-bold text-ikasow-blue hover:opacity-80 transition-opacity">
+          IKASOW
+        </Link>
       </div>
 
       <div className="relative">
@@ -53,9 +58,7 @@ const Header: React.FC = () => {
       </div>
 
       <div className="flex items-center space-x-4">
-        <Button variant="ghost" size="icon">
-          <Bell className="h-5 w-5" />
-        </Button>
+        <NotificationBell />
 
         <Button variant="ghost" size="icon">
           <Settings className="h-5 w-5" />
@@ -66,22 +69,23 @@ const Header: React.FC = () => {
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" size="icon" className="rounded-full">
                 <Avatar>
-                  <AvatarImage src={user?.profile?.avatar_url} />
                   <AvatarFallback>
-                    {getInitials(user?.profile?.full_name)}
+                    {getInitials(`${user.firstName} ${user.lastName}`)}
                   </AvatarFallback>
                 </Avatar>
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               <DropdownMenuLabel>
-                {user?.profile?.full_name || user.email}
+                {`${user.firstName} ${user.lastName}` || user.email}
                 {userType && (
                   <div className="text-xs text-gray-500 mt-1">
-                    {userType === "admin" && "Administrateur"}
-                    {userType === "property_manager" && "Gestionnaire"}
-                    {userType === "owner" && "Propriétaire"}
-                    {userType === "tenant" && "Locataire"}
+                    {userType === UserRole.PLATFORM_ADMIN && "Super Admin"}
+                    {userType === UserRole.ADMIN && "Administrateur"}
+                    {userType === UserRole.AGENT && "Agent"}
+                    {userType === UserRole.ACCOUNTANT && "Comptable"}
+                    {userType === UserRole.TENANT && "Locataire"}
+                    {userType === UserRole.CLIENT && "Client"}
                   </div>
                 )}
               </DropdownMenuLabel>
@@ -90,7 +94,7 @@ const Header: React.FC = () => {
                 <User className="mr-2 h-4 w-4" />
                 <span>Mon Profil</span>
               </DropdownMenuItem>
-              {(isAdmin || isPropManager) && (
+              {(isAdmin || isAgent) && (
                 <DropdownMenuItem onClick={() => navigate("/subscription")}>
                   <CreditCard className="mr-2 h-4 w-4" />
                   <span>Abonnement</span>

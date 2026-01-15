@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { Helmet } from "react-helmet-async";
 import { useNavigate } from "react-router-dom";
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -6,31 +6,54 @@ import PropertyList from "@/components/property/PropertyList";
 import PropertyFilters from "@/components/property/PropertyFilters";
 import { Button } from "@/components/ui/button";
 import { Plus, Loader2 } from "lucide-react";
-import { PropertyProps } from "@/components/property/PropertyCard";
-import { fetchProperties } from "@/lib/api/properties";
-import { useQuery } from "@tanstack/react-query";
+import { useGetPropertiesQuery } from "@/store/api/propertiesApi";
+import { PermissionGate } from "@/components/auth/PermissionGate";
+import { UserRole } from "@/lib/permissions";
+import { show403Toast, showErrorToast } from "@/lib/errorHandling";
 
 const PropertiesPage: React.FC = () => {
   const navigate = useNavigate();
-  const [filters, setFilters] = useState({});
-
-  // Use React Query to fetch properties
-  const {
-    data: properties,
-    isLoading,
-    error,
-    refetch,
-  } = useQuery({
-    queryKey: ["properties", filters],
-    queryFn: () => fetchProperties(filters),
+  const [filters, setFilters] = useState({
+    page: 1,
+    limit: 20,
   });
 
+  // Use RTK Query to fetch properties
+  const {
+    data,
+    isLoading,
+    error,
+  } = useGetPropertiesQuery(filters);
+
+  // Transform API data to match PropertyProps interface
+  const properties = (data?.data || []).map(property => ({
+    id: property.id,
+    title: property.title,
+    address: property.address,
+    city: property.city,
+    price: property.price,
+    type: property.type,
+    status: property.status,
+    area: property.size, // Map size to area
+    bedrooms: property.bedrooms,
+    bathrooms: property.bathrooms,
+    imageUrl: '', // Will be handled by PropertyCard with placeholder
+    hasVideo: false,
+    amenities: [],
+    rating: undefined,
+    reviewCount: undefined,
+  }));
+
   const handleFilterChange = (newFilters: any) => {
-    setFilters(newFilters);
+    setFilters({
+      ...filters,
+      ...newFilters,
+      page: 1, // Reset to first page when filters change
+    });
   };
 
   const handleAddProperty = () => {
-    navigate("/properties/new");
+    navigate("/admin/properties/new");
   };
 
   return (
@@ -57,9 +80,17 @@ const PropertiesPage: React.FC = () => {
             <h1 className="text-2xl font-bold tracking-tight">
               Biens Immobiliers
             </h1>
-            <Button onClick={handleAddProperty}>
-              <Plus className="mr-2 h-4 w-4" /> Ajouter un bien
-            </Button>
+            <PermissionGate
+              allowedRoles={[
+                UserRole.PLATFORM_ADMIN,
+                UserRole.ADMIN,
+                UserRole.AGENT,
+              ]}
+            >
+              <Button onClick={handleAddProperty}>
+                <Plus className="mr-2 h-4 w-4" /> Ajouter un bien
+              </Button>
+            </PermissionGate>
           </div>
 
           <PropertyFilters onFilterChange={handleFilterChange} />
@@ -73,8 +104,13 @@ const PropertiesPage: React.FC = () => {
             </div>
           ) : error ? (
             <div className="bg-red-50 text-red-700 p-4 rounded-md">
-              Une erreur est survenue lors du chargement des biens immobiliers.
-              Veuillez réessayer ultérieurement.
+              {(() => {
+                // Handle 403 errors specifically
+                if ('status' in error && error.status === 403) {
+                  return "Vous n'avez pas les permissions nécessaires pour accéder aux biens immobiliers.";
+                }
+                return "Une erreur est survenue lors du chargement des biens immobiliers. Veuillez réessayer ultérieurement.";
+              })()}
             </div>
           ) : (
             <PropertyList properties={properties || []} />

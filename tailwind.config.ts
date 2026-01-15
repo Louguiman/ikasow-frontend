@@ -1,4 +1,5 @@
 import type { Config } from "tailwindcss";
+import animate from "tailwindcss-animate";
 
 export default {
   darkMode: ["class"],
@@ -63,9 +64,9 @@ export default {
           ring: "hsl(var(--sidebar-ring))",
         },
         ikasow: {
-          blue: "#0c4836ff",
-          gold: "rgb(6, 120, 18)",
-          lightBlue: "rgb(6, 120, 18)",
+          blue: "var(--ikasow-blue)",
+          gold: "var(--ikasow-gold)",
+          lightBlue: "var(--ikasow-blue)",
           navy: "#001F3F",
           gray: "#F5F7FA",
           teal: "#39A0AA",
@@ -120,5 +121,5 @@ export default {
       },
     },
   },
-  plugins: [require("tailwindcss-animate")],
+  plugins: [animate],
 } satisfies Config;

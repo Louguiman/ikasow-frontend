@@ -29,6 +29,8 @@ import {
   Trash2,
   ArrowLeft,
   Loader2,
+  Eye,
+  EyeOff,
 } from "lucide-react";
 import {
   Carousel,
@@ -46,8 +48,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { useToast } from "@/components/ui/use-toast";
 import { toast } from "sonner";
+import { show403Toast, showErrorToast } from "@/lib/errorHandling";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -59,8 +61,14 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { useQuery } from "@tanstack/react-query";
-import { fetchPropertyById, deleteProperty } from "@/lib/api/properties";
+import {
+  useGetPropertyByIdQuery,
+  useDeletePropertyMutation,
+  usePublishPropertyMutation,
+  useUnpublishPropertyMutation
+} from "@/store/api/propertiesApi";
+import { PermissionGate } from "@/components/auth/PermissionGate";
+import { UserRole } from "@/lib/permissions";
 
 const PropertyDetail: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -72,18 +80,19 @@ const PropertyDetail: React.FC = () => {
     message:
       "Je suis intéressé(e) par cette propriété et je souhaiterais obtenir plus d'informations.",
   });
-  const [isDeleting, setIsDeleting] = useState(false);
 
-  // Fetch the property data
+  // Use RTK Query hooks
   const {
     data: property,
     isLoading,
     error,
-  } = useQuery({
-    queryKey: ["property", id],
-    queryFn: () => (id ? fetchPropertyById(id) : null),
-    enabled: !!id,
+  } = useGetPropertyByIdQuery(id || '', {
+    skip: !id,
   });
+
+  const [deletePropertyMutation, { isLoading: isDeleting }] = useDeletePropertyMutation();
+  const [publishPropertyMutation, { isLoading: isPublishing }] = usePublishPropertyMutation();
+  const [unpublishPropertyMutation, { isLoading: isUnpublishing }] = useUnpublishPropertyMutation();
 
   const handleContactChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
@@ -113,20 +122,55 @@ const PropertyDetail: React.FC = () => {
   };
 
   const handleEdit = () => {
-    navigate(`/properties/edit/${id}`);
+    navigate(`/admin/properties/edit/${id}`);
   };
 
   const handleDelete = async () => {
     if (!id) return;
 
-    setIsDeleting(true);
     try {
-      const success = await deleteProperty(id);
-      if (success) {
-        navigate("/properties");
+      await deletePropertyMutation(id).unwrap();
+      toast.success("Le bien immobilier a été supprimé avec succès.");
+      navigate("/admin/properties");
+    } catch (error: any) {
+      // Check if it's a 403 error
+      if (error?.status === 403) {
+        show403Toast("supprimer ce bien immobilier");
+      } else {
+        showErrorToast(error, "Suppression du bien");
       }
-    } finally {
-      setIsDeleting(false);
+    }
+  };
+
+  const handlePublish = async () => {
+    if (!id) return;
+
+    try {
+      await publishPropertyMutation(id).unwrap();
+      toast.success("Le bien immobilier a été publié avec succès.");
+    } catch (error: any) {
+      // Check if it's a 403 error
+      if (error?.status === 403) {
+        show403Toast("publier ce bien immobilier");
+      } else {
+        showErrorToast(error, "Publication du bien");
+      }
+    }
+  };
+
+  const handleUnpublish = async () => {
+    if (!id) return;
+
+    try {
+      await unpublishPropertyMutation(id).unwrap();
+      toast.success("Le bien immobilier a été dépublié avec succès.");
+    } catch (error: any) {
+      // Check if it's a 403 error
+      if (error?.status === 403) {
+        show403Toast("dépublier ce bien immobilier");
+      } else {
+        showErrorToast(error, "Dépublication du bien");
+      }
     }
   };
 
@@ -156,9 +200,10 @@ const PropertyDetail: React.FC = () => {
   // Mock data that we'll replace with real API data in future updates
   const propertyWithFullDetails = {
     ...property,
-    fullAddress: `${property.address}, ${property.postal_code || ""} ${
-      property.city
-    }, France`,
+    area: property.size, // Map size to area for compatibility
+    imageUrl: '', // Placeholder for compatibility
+    fullAddress: `${property.address}, ${property.postalCode || ""} ${property.city
+      }, France`,
     yearBuilt: 2005,
     parkingSpaces: 1,
     hasVideo: false,
@@ -183,13 +228,32 @@ const PropertyDetail: React.FC = () => {
     ],
     images:
       property.images && property.images.length > 0
-        ? property.images
+        ? property.images.map((img) => ({
+          url: img.url,
+          alt: img.altText || `Image de ${property.title}`,
+        }))
         : [
-            {
-              url: property.imageUrl,
-              alt: `Image principale de ${property.title}`,
-            },
-          ],
+          {
+            url: "https://via.placeholder.com/800x450?text=Image+principale",
+            alt: `Image principale de ${property.title}`,
+          },
+          {
+            url: "https://via.placeholder.com/400x400?text=Image+2",
+            alt: `Image 2 de ${property.title}`,
+          },
+          {
+            url: "https://via.placeholder.com/400x400?text=Image+3",
+            alt: `Image 3 de ${property.title}`,
+          },
+          {
+            url: "https://via.placeholder.com/400x400?text=Image+4",
+            alt: `Image 4 de ${property.title}`,
+          },
+          {
+            url: "https://via.placeholder.com/400x400?text=Image+5",
+            alt: `Image 5 de ${property.title}`,
+          },
+        ],
     video: "https://www.youtube.com/embed/dQw4w9WgXcQ",
     agent: {
       id: "1",
@@ -268,7 +332,6 @@ const PropertyDetail: React.FC = () => {
                 name: property.title,
                 description: property.description,
                 address: property.address,
-                image: property.images,
                 offers: {
                   "@type": "Offer",
                   price: property.price,
@@ -286,7 +349,7 @@ const PropertyDetail: React.FC = () => {
             <div className="flex items-center">
               <Button
                 variant="ghost"
-                onClick={() => navigate("/properties")}
+                onClick={() => navigate("/admin/properties")}
                 className="mr-2"
               >
                 <ArrowLeft className="h-4 w-4 mr-2" />
@@ -299,48 +362,111 @@ const PropertyDetail: React.FC = () => {
               </div>
             </div>
             <div className="flex space-x-2">
-              <Button variant="outline" size="sm" onClick={handleEdit}>
-                <Edit className="h-4 w-4 mr-2" /> Modifier
-              </Button>
-              <AlertDialog>
-                <AlertDialogTrigger asChild>
+              <PermissionGate
+                allowedRoles={[
+                  UserRole.PLATFORM_ADMIN,
+                  UserRole.ADMIN,
+                  UserRole.AGENT,
+                ]}
+              >
+                {property.status === 'published' ? (
                   <Button
                     variant="outline"
                     size="sm"
-                    className="text-red-600 border-red-200 hover:bg-red-50 hover:text-red-700"
+                    onClick={handleUnpublish}
+                    disabled={isUnpublishing}
+                    className="text-orange-600 border-orange-200 hover:bg-orange-50 hover:text-orange-700"
                   >
-                    <Trash2 className="h-4 w-4 mr-2" /> Supprimer
+                    {isUnpublishing ? (
+                      <>
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        Dépublication...
+                      </>
+                    ) : (
+                      <>
+                        <EyeOff className="h-4 w-4 mr-2" /> Dépublier
+                      </>
+                    )}
                   </Button>
-                </AlertDialogTrigger>
-                <AlertDialogContent>
-                  <AlertDialogHeader>
-                    <AlertDialogTitle>
-                      Êtes-vous sûr de vouloir supprimer ce bien ?
-                    </AlertDialogTitle>
-                    <AlertDialogDescription>
-                      Cette action est irréversible. Le bien immobilier sera
-                      définitivement supprimé de la base de données.
-                    </AlertDialogDescription>
-                  </AlertDialogHeader>
-                  <AlertDialogFooter>
-                    <AlertDialogCancel>Annuler</AlertDialogCancel>
-                    <AlertDialogAction
-                      onClick={handleDelete}
-                      className="bg-red-600 hover:bg-red-700"
-                      disabled={isDeleting}
+                ) : (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={handlePublish}
+                    disabled={isPublishing}
+                    className="text-green-600 border-green-200 hover:bg-green-50 hover:text-green-700"
+                  >
+                    {isPublishing ? (
+                      <>
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        Publication...
+                      </>
+                    ) : (
+                      <>
+                        <Eye className="h-4 w-4 mr-2" /> Publier
+                      </>
+                    )}
+                  </Button>
+                )}
+              </PermissionGate>
+              <PermissionGate
+                allowedRoles={[
+                  UserRole.PLATFORM_ADMIN,
+                  UserRole.ADMIN,
+                  UserRole.AGENT,
+                ]}
+              >
+                <Button variant="outline" size="sm" onClick={handleEdit}>
+                  <Edit className="h-4 w-4 mr-2" /> Modifier
+                </Button>
+              </PermissionGate>
+              <PermissionGate
+                allowedRoles={[
+                  UserRole.PLATFORM_ADMIN,
+                  UserRole.ADMIN,
+                  UserRole.AGENT,
+                ]}
+              >
+                <AlertDialog>
+                  <AlertDialogTrigger asChild>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="text-red-600 border-red-200 hover:bg-red-50 hover:text-red-700"
                     >
-                      {isDeleting ? (
-                        <>
-                          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                          Suppression...
-                        </>
-                      ) : (
-                        "Supprimer"
-                      )}
-                    </AlertDialogAction>
-                  </AlertDialogFooter>
-                </AlertDialogContent>
-              </AlertDialog>
+                      <Trash2 className="h-4 w-4 mr-2" /> Supprimer
+                    </Button>
+                  </AlertDialogTrigger>
+                  <AlertDialogContent>
+                    <AlertDialogHeader>
+                      <AlertDialogTitle>
+                        Êtes-vous sûr de vouloir supprimer ce bien ?
+                      </AlertDialogTitle>
+                      <AlertDialogDescription>
+                        Cette action est irréversible. Le bien immobilier sera
+                        définitivement supprimé de la base de données.
+                      </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                      <AlertDialogCancel>Annuler</AlertDialogCancel>
+                      <AlertDialogAction
+                        onClick={handleDelete}
+                        className="bg-red-600 hover:bg-red-700"
+                        disabled={isDeleting}
+                      >
+                        {isDeleting ? (
+                          <>
+                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                            Suppression...
+                          </>
+                        ) : (
+                          "Supprimer"
+                        )}
+                      </AlertDialogAction>
+                    </AlertDialogFooter>
+                  </AlertDialogContent>
+                </AlertDialog>
+              </PermissionGate>
               <Button variant="outline" size="sm" onClick={handleFavorite}>
                 <Heart className="h-4 w-4 mr-2" /> Favoris
               </Button>
@@ -368,14 +494,24 @@ const PropertyDetail: React.FC = () => {
                 €
               </div>
               <Badge
-                className={`${
-                  enhancedProperty.status === "À Vendre"
+                className={`${property.status === "published"
                     ? "bg-green-100 text-green-800"
-                    : "bg-blue-100 text-blue-800"
-                }`}
+                    : property.status === "draft"
+                      ? "bg-gray-100 text-gray-800"
+                      : property.status === "rented"
+                        ? "bg-blue-100 text-blue-800"
+                        : "bg-purple-100 text-purple-800"
+                  }`}
               >
-                {enhancedProperty.status}
+                {property.status === "published" ? "Publié" :
+                  property.status === "draft" ? "Brouillon" :
+                    property.status === "rented" ? "Loué" : "Vendu"}
               </Badge>
+              {property.slug && property.status === "published" && (
+                <div className="text-sm text-gray-500">
+                  <span className="font-medium">Slug:</span> {property.slug}
+                </div>
+              )}
               {enhancedProperty.rating && (
                 <div className="flex items-center">
                   <Star className="h-4 w-4 text-amber-500 fill-amber-500 mr-1" />
@@ -646,11 +782,10 @@ const PropertyDetail: React.FC = () => {
                         {[1, 2, 3, 4, 5].map((star) => (
                           <Star
                             key={star}
-                            className={`h-5 w-5 ${
-                              star <= Math.floor(enhancedProperty.rating)
+                            className={`h-5 w-5 ${star <= Math.floor(enhancedProperty.rating)
                                 ? "text-amber-400 fill-amber-400"
                                 : "text-gray-300"
-                            }`}
+                              }`}
                           />
                         ))}
                       </div>
@@ -682,11 +817,10 @@ const PropertyDetail: React.FC = () => {
                             {[1, 2, 3, 4, 5].map((star) => (
                               <Star
                                 key={star}
-                                className={`h-4 w-4 ${
-                                  star <= review.rating
+                                className={`h-4 w-4 ${star <= review.rating
                                     ? "text-amber-400 fill-amber-400"
                                     : "text-gray-300"
-                                }`}
+                                  }`}
                               />
                             ))}
                           </div>

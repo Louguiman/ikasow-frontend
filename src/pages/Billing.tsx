@@ -30,12 +30,22 @@ import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import { Loader2, Plus, Search, Calendar, FileText } from "lucide-react";
 import { Input } from "@/components/ui/input";
-import { useQuery } from "@tanstack/react-query";
-import { fetchPayments, getPaymentStatusOptions } from "@/lib/api/payments";
-import { addDays } from "date-fns";
+import { useGetInvoicesQuery } from "@/store/api/invoicesApi";
+import { PermissionGate } from "@/components/auth/PermissionGate";
+import { UserRole } from "@/lib/permissions";
+import { usePermissions } from "@/hooks/usePermissions";
+import { show403Toast, showErrorToast } from "@/lib/errorHandling";
+
+const PAYMENT_STATUS_OPTIONS = [
+  { label: "Payé", value: "Payé" },
+  { label: "En attente", value: "En attente" },
+  { label: "En retard", value: "En retard" },
+  { label: "Annulé", value: "Annulé" }
+];
 
 const Billing = () => {
   const navigate = useNavigate();
+  const { canManageInvoices } = usePermissions();
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [searchTerm, setSearchTerm] = useState("");
   const [dateRange, setDateRange] = useState<{
@@ -46,43 +56,35 @@ const Billing = () => {
     to: undefined,
   });
 
-  // Prepare filters for the query
-  const filters: Record<string, any> = {};
-  if (statusFilter !== "all") {
-    filters.status = statusFilter;
-  }
-  if (dateRange.from && dateRange.to) {
-    filters.start_date = format(dateRange.from, "yyyy-MM-dd");
-    filters.end_date = format(dateRange.to, "yyyy-MM-dd");
-  }
+  // Prepare filters for RTK Query
+  const filters = {
+    page: 1,
+    limit: 50,
+    ...(statusFilter !== "all" && { status: statusFilter }),
+    ...(dateRange.from && { fromDate: format(dateRange.from, "yyyy-MM-dd") }),
+    ...(dateRange.to && { toDate: format(dateRange.to, "yyyy-MM-dd") }),
+  };
 
-  // Fetch payments with filters
+  // Use RTK Query to fetch invoices
   const {
-    data: payments,
+    data,
     isLoading,
     error,
-  } = useQuery({
-    queryKey: ["payments", statusFilter, dateRange],
-    queryFn: () => fetchPayments(filters),
+  } = useGetInvoicesQuery(filters);
+
+  const payments = data?.data || [];
+
+  // Filter invoices by search term (client side filtering)
+  const filteredPayments = payments.filter((invoice) => {
+    if (!searchTerm) return true;
+
+    const searchLower = searchTerm.toLowerCase();
+    const invoiceNumber = invoice.invoiceNumber || "";
+    // Note: Invoice API doesn't include nested tenant/property data yet
+    // This will need to be enhanced when the API supports it
+
+    return invoiceNumber.toLowerCase().includes(searchLower);
   });
-
-  // Filter payments by search term (client side filtering)
-  const filteredPayments = payments
-    ? payments.filter((payment) => {
-        if (!searchTerm) return true;
-
-        const searchLower = searchTerm.toLowerCase();
-        const propertyTitle = payment.lease?.property?.title || "";
-        const tenantName = `${payment.lease?.tenant?.first_name || ""} ${
-          payment.lease?.tenant?.last_name || ""
-        }`;
-
-        return (
-          propertyTitle.toLowerCase().includes(searchLower) ||
-          tenantName.toLowerCase().includes(searchLower)
-        );
-      })
-    : [];
 
   const formatCurrency = (amount: number) => {
     return new Intl.NumberFormat("fr-FR", {
@@ -126,7 +128,7 @@ const Billing = () => {
     setDateRange(range);
   };
 
-  const statusOptions = getPaymentStatusOptions();
+  const statusOptions = PAYMENT_STATUS_OPTIONS;
 
   return (
     <DashboardLayout>
@@ -135,9 +137,17 @@ const Billing = () => {
           <h1 className="text-2xl font-bold tracking-tight">
             Facturation & Paiements
           </h1>
-          <Button onClick={() => navigate("/billing/new")}>
-            <Plus className="mr-2 h-4 w-4" /> Nouveau Paiement
-          </Button>
+          <PermissionGate
+            allowedRoles={[
+              UserRole.PLATFORM_ADMIN,
+              UserRole.ADMIN,
+              UserRole.ACCOUNTANT,
+            ]}
+          >
+            <Button onClick={() => navigate("/billing/new")}>
+              <Plus className="mr-2 h-4 w-4" /> Nouveau Paiement
+            </Button>
+          </PermissionGate>
         </div>
 
         <Card>
@@ -194,8 +204,13 @@ const Billing = () => {
               </div>
             ) : error ? (
               <div className="bg-red-50 text-red-700 p-4 rounded-md">
-                Une erreur est survenue lors du chargement des paiements.
-                Veuillez réessayer ultérieurement.
+                {(() => {
+                  // Handle 403 errors specifically
+                  if ('status' in error && error.status === 403) {
+                    return "Vous n'avez pas les permissions nécessaires pour accéder aux factures.";
+                  }
+                  return "Une erreur est survenue lors du chargement des paiements. Veuillez réessayer ultérieurement.";
+                })()}
               </div>
             ) : filteredPayments.length > 0 ? (
               <div className="rounded-md border overflow-hidden">
@@ -212,53 +227,66 @@ const Billing = () => {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {filteredPayments.map((payment) => (
+                    {filteredPayments.map((invoice) => (
                       <TableRow
-                        key={payment.id}
+                        key={invoice.id}
                         className="cursor-pointer hover:bg-gray-50"
-                        onClick={() => navigate(`/billing/${payment.id}`)}
+                        onClick={() => navigate(`/billing/${invoice.id}`)}
                       >
                         <TableCell className="font-medium">
-                          {payment.lease?.property?.title || "N/A"}
+                          {invoice.invoiceNumber}
                           <div className="text-xs text-gray-500 mt-1">
-                            {payment.lease?.property?.address ||
-                              "Adresse non disponible"}
+                            Facture #{invoice.invoiceNumber}
                           </div>
                         </TableCell>
                         <TableCell>
-                          {payment.lease?.tenant
-                            ? `${payment.lease.tenant.first_name} ${payment.lease.tenant.last_name}`
-                            : "N/A"}
+                          {invoice.tenantId || invoice.clientId || "N/A"}
                           <div className="text-xs text-gray-500 mt-1">
-                            {payment.lease?.tenant?.email || ""}
+                            ID: {invoice.tenantId || invoice.clientId}
                           </div>
                         </TableCell>
                         <TableCell>
-                          {formatDate(payment.payment_date)}
+                          {formatDate(invoice.issueDate)}
                         </TableCell>
                         <TableCell>
                           <div className="font-medium">
-                            {formatCurrency(payment.amount)}
+                            {formatCurrency(invoice.total)}
                           </div>
                         </TableCell>
-                        <TableCell>{payment.payment_method}</TableCell>
                         <TableCell>
-                          <Badge className={getStatusColor(payment.status)}>
-                            {payment.status}
+                          {invoice.paidDate ? "Payé" : "En attente"}
+                        </TableCell>
+                        <TableCell>
+                          <Badge className={getStatusColor(invoice.status)}>
+                            {invoice.status}
                           </Badge>
                         </TableCell>
                         <TableCell className="text-right">
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              navigate(`/billing/${payment.id}`);
-                            }}
-                          >
-                            <FileText className="h-4 w-4 mr-2" />
-                            Détails
-                          </Button>
+                          {canManageInvoices ? (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                navigate(`/billing/${invoice.id}`);
+                              }}
+                            >
+                              <FileText className="h-4 w-4 mr-2" />
+                              Détails
+                            </Button>
+                          ) : (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                navigate(`/billing/${invoice.id}`);
+                              }}
+                            >
+                              <FileText className="h-4 w-4 mr-2" />
+                              Voir
+                            </Button>
+                          )}
                         </TableCell>
                       </TableRow>
                     ))}
@@ -274,14 +302,24 @@ const Billing = () => {
                   Aucun paiement trouvé
                 </h3>
                 <p className="mt-1 text-sm text-gray-500">
-                  Ajustez vos filtres ou ajoutez un nouveau paiement.
+                  {canManageInvoices
+                    ? "Ajustez vos filtres ou ajoutez un nouveau paiement."
+                    : "Aucun paiement ne correspond à vos critères de recherche."}
                 </p>
-                <Button
-                  className="mt-4"
-                  onClick={() => navigate("/billing/new")}
+                <PermissionGate
+                  allowedRoles={[
+                    UserRole.PLATFORM_ADMIN,
+                    UserRole.ADMIN,
+                    UserRole.ACCOUNTANT,
+                  ]}
                 >
-                  <Plus className="mr-2 h-4 w-4" /> Enregistrer un paiement
-                </Button>
+                  <Button
+                    className="mt-4"
+                    onClick={() => navigate("/billing/new")}
+                  >
+                    <Plus className="mr-2 h-4 w-4" /> Enregistrer un paiement
+                  </Button>
+                </PermissionGate>
               </div>
             )}
           </CardContent>

@@ -1,22 +1,20 @@
-import React, { useState, useEffect } from "react";
+import React from "react";
 import { useParams } from "react-router-dom";
 import DashboardLayout from "@/components/layout/DashboardLayout";
 import PropertyForm from "@/components/property/PropertyForm";
-import { fetchPropertyById } from "@/lib/api/properties";
 import { Loader2 } from "lucide-react";
-import { useQuery } from "@tanstack/react-query";
+import { useGetPropertyByIdQuery } from "@/store/api/propertiesApi";
 
 const PropertyEdit: React.FC = () => {
   const { id } = useParams<{ id: string }>();
 
+  // Use RTK Query to fetch property
   const {
     data: property,
     isLoading,
     error,
-  } = useQuery({
-    queryKey: ["property", id],
-    queryFn: () => (id ? fetchPropertyById(id) : null),
-    enabled: !!id,
+  } = useGetPropertyByIdQuery(id || '', {
+    skip: !id,
   });
 
   if (isLoading) {

@@ -24,37 +24,28 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Loader2, Plus, FileText, Search } from "lucide-react";
+import { Loader2, Plus, FileText, Search, User, Home } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { useNavigate } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
-import { fetchLeases, getLeaseStatusOptions } from "@/lib/api/leases";
+import { useGetTenantsQuery } from "@/store/api/tenantsApi";
+import { PermissionGate } from "@/components/auth/PermissionGate";
+import { UserRole } from "@/lib/permissions";
 
 const Leases = () => {
   const navigate = useNavigate();
   const [statusFilter, setStatusFilter] = useState<string>("");
+  const [searchTerm, setSearchTerm] = useState("");
 
-  // Fetch leases with the status filter
   const {
-    data: leases,
+    data: tenantsData,
     isLoading,
     error,
-  } = useQuery({
-    queryKey: ["leases", statusFilter],
-    queryFn: () => {
-      const filters: Record<string, any> = {};
-      if (statusFilter) {
-        filters.status = statusFilter;
-      }
-      return fetchLeases(filters);
-    },
+  } = useGetTenantsQuery({
+    page: 1,
+    limit: 100,
+    ...(statusFilter && { status: statusFilter }),
+    ...(searchTerm && { search: searchTerm }),
   });
-
-  const statusOptions = getLeaseStatusOptions();
-
-  const handleStatusFilterChange = (value: string) => {
-    setStatusFilter(value);
-  };
 
   const formatCurrency = (amount: number) => {
     return new Intl.NumberFormat("fr-FR", {
@@ -63,7 +54,8 @@ const Leases = () => {
     }).format(amount);
   };
 
-  const formatDate = (dateString: string) => {
+  const formatDate = (dateString?: string) => {
+    if (!dateString) return "N/A";
     const date = new Date(dateString);
     return new Intl.DateTimeFormat("fr-FR", {
       day: "2-digit",
@@ -73,14 +65,15 @@ const Leases = () => {
   };
 
   const getStatusColor = (status: string) => {
-    switch (status) {
-      case "Actif":
+    switch (status.toLowerCase()) {
+      case "active":
+      case "actif":
         return "bg-green-100 text-green-800";
-      case "En attente":
+      case "pending":
+      case "en attente":
         return "bg-amber-100 text-amber-800";
-      case "Terminé":
-        return "bg-gray-100 text-gray-800";
-      case "Résilié":
+      case "terminated":
+      case "résilié":
         return "bg-red-100 text-red-800";
       default:
         return "bg-gray-100 text-gray-800";
@@ -92,18 +85,20 @@ const Leases = () => {
       <div className="space-y-6">
         <div className="flex items-center justify-between">
           <h1 className="text-2xl font-bold tracking-tight">
-            Contrats de Location
+            Contrats de Location (Baux)
           </h1>
-          <Button onClick={() => navigate("/leases/new")}>
-            <Plus className="mr-2 h-4 w-4" /> Nouveau Contrat
-          </Button>
+          <PermissionGate allowedRoles={[UserRole.PLATFORM_ADMIN, UserRole.ADMIN, UserRole.AGENT]}>
+            <Button onClick={() => navigate("/tenants/new")}>
+              <Plus className="mr-2 h-4 w-4" /> Nouveau Contrat
+            </Button>
+          </PermissionGate>
         </div>
 
         <Card>
           <CardHeader>
-            <CardTitle>Liste des contrats</CardTitle>
+            <CardTitle>Liste des baux</CardTitle>
             <CardDescription>
-              Gérez tous les contrats de location de vos biens immobiliers
+              Vue d'ensemble des contrats de location actifs et archivés.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -111,24 +106,24 @@ const Leases = () => {
               <div className="relative w-full sm:w-64">
                 <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
                 <Input
-                  placeholder="Rechercher un contrat..."
+                  placeholder="Rechercher par nom ou bien..."
                   className="pl-10"
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
                 />
               </div>
               <Select
                 value={statusFilter}
-                onValueChange={handleStatusFilterChange}
+                onValueChange={setStatusFilter}
               >
                 <SelectTrigger className="w-full sm:w-48">
                   <SelectValue placeholder="Filtrer par statut" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="">Tous les statuts</SelectItem>
-                  {statusOptions.map((option) => (
-                    <SelectItem key={option.value} value={option.value}>
-                      {option.label}
-                    </SelectItem>
-                  ))}
+                  <SelectItem value="all">Tous les statuts</SelectItem>
+                  <SelectItem value="active">Actif</SelectItem>
+                  <SelectItem value="pending">En attente</SelectItem>
+                  <SelectItem value="terminated">Résilié</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -137,7 +132,7 @@ const Leases = () => {
               <div className="flex justify-center items-center py-12">
                 <Loader2 className="h-8 w-8 animate-spin text-ikasow-blue" />
                 <span className="ml-2 text-ikasow-blue">
-                  Chargement des contrats...
+                  Chargement des baux...
                 </span>
               </div>
             ) : error ? (
@@ -145,53 +140,56 @@ const Leases = () => {
                 Une erreur est survenue lors du chargement des contrats.
                 Veuillez réessayer ultérieurement.
               </div>
-            ) : leases && leases.length > 0 ? (
+            ) : tenantsData?.data && tenantsData.data.length > 0 ? (
               <div className="rounded-md border overflow-hidden">
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Bien immobilier</TableHead>
-                      <TableHead>Locataire</TableHead>
+                      <TableHead>Bien / Locataire</TableHead>
                       <TableHead>Période</TableHead>
                       <TableHead>Loyer</TableHead>
+                      <TableHead>Dépôt</TableHead>
                       <TableHead>Statut</TableHead>
                       <TableHead className="text-right">Actions</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {leases.map((lease) => (
+                    {tenantsData.data.map((tenant) => (
                       <TableRow
-                        key={lease.id}
+                        key={tenant.id}
                         className="cursor-pointer hover:bg-gray-50"
-                        onClick={() => navigate(`/leases/${lease.id}`)}
+                        onClick={() => navigate(`/tenants/${tenant.id}`)}
                       >
-                        <TableCell className="font-medium">
-                          {lease.property?.title || "N/A"}
-                          <div className="text-xs text-gray-500 mt-1">
-                            {lease.property?.address}, {lease.property?.city}
+                        <TableCell>
+                          <div className="flex flex-col">
+                            <span className="font-medium flex items-center">
+                              <Home className="h-3 w-3 mr-1 text-gray-400" />
+                              {tenant.property?.title || "Propriété non spécifiée"}
+                            </span>
+                            <span className="text-sm text-gray-500 flex items-center mt-1">
+                              <User className="h-3 w-3 mr-1 text-gray-400" />
+                              {tenant.firstName} {tenant.lastName}
+                            </span>
                           </div>
                         </TableCell>
                         <TableCell>
-                          {lease.tenant
-                            ? `${lease.tenant.first_name} ${lease.tenant.last_name}`
-                            : "N/A"}
-                          <div className="text-xs text-gray-500 mt-1">
-                            {lease.tenant?.email || ""}
+                          <div className="text-sm">
+                            {formatDate(tenant.leaseStartDate)} - {formatDate(tenant.leaseEndDate)}
                           </div>
                         </TableCell>
                         <TableCell>
-                          {formatDate(lease.start_date)} -{" "}
-                          {formatDate(lease.end_date)}
-                        </TableCell>
-                        <TableCell>
-                          {formatCurrency(lease.rent_amount)}
-                          <div className="text-xs text-gray-500 mt-1">
-                            Paiement le {lease.payment_day} du mois
+                          <div className="font-medium">
+                            {formatCurrency(tenant.rentAmount)}
                           </div>
                         </TableCell>
                         <TableCell>
-                          <Badge className={getStatusColor(lease.status)}>
-                            {lease.status}
+                          <div className="text-sm text-gray-500">
+                            {formatCurrency(tenant.depositAmount)}
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <Badge className={getStatusColor(tenant.status)}>
+                            {tenant.status}
                           </Badge>
                         </TableCell>
                         <TableCell className="text-right">
@@ -200,7 +198,7 @@ const Leases = () => {
                             size="sm"
                             onClick={(e) => {
                               e.stopPropagation();
-                              navigate(`/leases/${lease.id}`);
+                              navigate(`/tenants/${tenant.id}`);
                             }}
                           >
                             <FileText className="h-4 w-4 mr-2" />
@@ -221,14 +219,16 @@ const Leases = () => {
                   Aucun contrat trouvé
                 </h3>
                 <p className="mt-1 text-sm text-gray-500">
-                  Commencez par créer un nouveau contrat de location.
+                  Commencez par créer un nouveau locataire avec les détails du bail.
                 </p>
-                <Button
-                  className="mt-4"
-                  onClick={() => navigate("/leases/new")}
-                >
-                  <Plus className="mr-2 h-4 w-4" /> Créer un contrat
-                </Button>
+                <PermissionGate allowedRoles={[UserRole.PLATFORM_ADMIN, UserRole.ADMIN, UserRole.AGENT]}>
+                  <Button
+                    className="mt-4"
+                    onClick={() => navigate("/tenants/new")}
+                  >
+                    <Plus className="mr-2 h-4 w-4" /> Créer un contrat
+                  </Button>
+                </PermissionGate>
               </div>
             )}
           </CardContent>

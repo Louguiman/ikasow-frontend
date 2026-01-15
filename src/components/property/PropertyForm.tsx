@@ -6,31 +6,32 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent } from '@/components/ui/card';
-import { 
-  Select, 
-  SelectContent, 
-  SelectItem, 
-  SelectTrigger, 
-  SelectValue 
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue
 } from '@/components/ui/select';
 import { toast } from 'sonner';
-import { 
-  PropertyCreateInput, 
-  createProperty, 
+import {
+  PropertyCreateInput,
+  createProperty,
   updateProperty,
   getPropertyStatusOptions,
-  getPropertyTypeOptions 
+  getPropertyTypeOptions
 } from '@/lib/api/properties';
-import { Building, Save, ArrowLeft } from 'lucide-react';
+import { Building, Save, ArrowLeft, AlertCircle } from 'lucide-react';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 
 interface PropertyFormProps {
   initialData?: PropertyCreateInput & { id?: string };
   isEditing?: boolean;
 }
 
-const PropertyForm: React.FC<PropertyFormProps> = ({ 
-  initialData, 
-  isEditing = false 
+const PropertyForm: React.FC<PropertyFormProps> = ({
+  initialData,
+  isEditing = false
 }) => {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
@@ -46,7 +47,10 @@ const PropertyForm: React.FC<PropertyFormProps> = ({
     bedrooms: 0,
     bathrooms: 0,
     description: '',
-    imageUrl: ''
+    imageUrl: '',
+    seo_title: '',
+    seo_description: '',
+    seo_keywords: ''
   });
 
   // Initialize form data from props if available
@@ -61,7 +65,7 @@ const PropertyForm: React.FC<PropertyFormProps> = ({
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const { name, value } = e.target;
-    
+
     // Handle numeric values
     if (name === 'price' || name === 'area') {
       setFormData(prev => ({ ...prev, [name]: parseFloat(value) || 0 }));
@@ -85,13 +89,13 @@ const PropertyForm: React.FC<PropertyFormProps> = ({
         // Update existing property
         const result = await updateProperty(initialData.id, formData);
         if (result) {
-          navigate(`/properties/${initialData.id}`);
+          navigate(`/admin/properties/${initialData.id}`);
         }
       } else {
         // Create new property
         const result = await createProperty(formData);
         if (result) {
-          navigate(`/properties/${result.id}`);
+          navigate(`/admin/properties/${result.id}`);
         }
       }
     } catch (error) {
@@ -105,15 +109,23 @@ const PropertyForm: React.FC<PropertyFormProps> = ({
   const statusOptions = getPropertyStatusOptions();
   const typeOptions = getPropertyTypeOptions();
 
+  // Check if property is ready for publishing
+  const isReadyForPublishing = formData.title &&
+    formData.description &&
+    formData.price > 0 &&
+    formData.address &&
+    formData.city &&
+    formData.imageUrl;
+
   return (
     <Card>
       <CardContent className="pt-6">
         <form onSubmit={handleSubmit} className="space-y-6">
           <div className="flex items-center mb-6">
-            <Button 
-              type="button" 
-              variant="ghost" 
-              onClick={() => navigate('/properties')}
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => navigate('/admin/properties')}
               className="mr-2"
             >
               <ArrowLeft className="h-4 w-4 mr-2" />
@@ -123,6 +135,24 @@ const PropertyForm: React.FC<PropertyFormProps> = ({
               {isEditing ? 'Modifier le bien' : 'Ajouter un nouveau bien'}
             </h2>
           </div>
+
+          {!isReadyForPublishing && (
+            <Alert>
+              <AlertCircle className="h-4 w-4" />
+              <AlertTitle>Champs requis pour la publication</AlertTitle>
+              <AlertDescription>
+                Pour publier ce bien, assurez-vous de remplir tous les champs obligatoires :
+                <ul className="list-disc list-inside mt-2 space-y-1">
+                  {!formData.title && <li>Titre</li>}
+                  {!formData.description && <li>Description</li>}
+                  {!formData.price || formData.price <= 0 && <li>Prix (supérieur à 0)</li>}
+                  {!formData.address && <li>Adresse</li>}
+                  {!formData.city && <li>Ville</li>}
+                  {!formData.imageUrl && <li>Au moins une image</li>}
+                </ul>
+              </AlertDescription>
+            </Alert>
+          )}
 
           <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
             <div className="space-y-2">
@@ -277,9 +307,9 @@ const PropertyForm: React.FC<PropertyFormProps> = ({
               <div className="space-y-2">
                 <Label>Aperçu de l'image</Label>
                 <div className="h-40 w-full overflow-hidden rounded-md border">
-                  <img 
-                    src={formData.imageUrl} 
-                    alt="Aperçu" 
+                  <img
+                    src={formData.imageUrl}
+                    alt="Aperçu"
                     className="h-full w-full object-cover"
                     onError={(e) => {
                       (e.target as HTMLImageElement).src = "https://via.placeholder.com/400x200?text=Image+invalide";
@@ -303,16 +333,92 @@ const PropertyForm: React.FC<PropertyFormProps> = ({
             />
           </div>
 
+          {/* SEO Metadata Section */}
+          <div className="col-span-full border-t pt-6 mt-6">
+            <h3 className="text-lg font-semibold mb-4">Métadonnées SEO</h3>
+            <p className="text-sm text-gray-500 mb-4">
+              Optimisez le référencement de votre bien sur les moteurs de recherche.
+              Si vous laissez ces champs vides, des valeurs par défaut seront générées automatiquement.
+            </p>
+
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <div className="flex justify-between items-center">
+                  <Label htmlFor="seo_title">Titre SEO</Label>
+                  <span className={`text-xs ${(formData.seo_title?.length || 0) < 30 || (formData.seo_title?.length || 0) > 60
+                      ? 'text-orange-600'
+                      : 'text-green-600'
+                    }`}>
+                    {formData.seo_title?.length || 0} / 60 caractères (recommandé: 30-60)
+                  </span>
+                </div>
+                <Input
+                  id="seo_title"
+                  name="seo_title"
+                  value={formData.seo_title || ''}
+                  onChange={handleChange}
+                  placeholder="Ex: Appartement 3 pièces à Paris 8ème - 75m²"
+                  maxLength={60}
+                />
+                {!formData.seo_title && formData.title && formData.city && (
+                  <p className="text-xs text-gray-500">
+                    Par défaut: {formData.title} - {formData.city}
+                  </p>
+                )}
+              </div>
+
+              <div className="space-y-2">
+                <div className="flex justify-between items-center">
+                  <Label htmlFor="seo_description">Description SEO</Label>
+                  <span className={`text-xs ${(formData.seo_description?.length || 0) < 120 || (formData.seo_description?.length || 0) > 160
+                      ? 'text-orange-600'
+                      : 'text-green-600'
+                    }`}>
+                    {formData.seo_description?.length || 0} / 160 caractères (recommandé: 120-160)
+                  </span>
+                </div>
+                <Textarea
+                  id="seo_description"
+                  name="seo_description"
+                  value={formData.seo_description || ''}
+                  onChange={handleChange}
+                  placeholder="Ex: Découvrez ce magnifique appartement de 75m² avec 3 pièces, situé dans le 8ème arrondissement de Paris. Idéal pour une famille."
+                  rows={3}
+                  maxLength={160}
+                />
+                {!formData.seo_description && formData.description && (
+                  <p className="text-xs text-gray-500">
+                    Par défaut: {formData.description.substring(0, 150)}...
+                  </p>
+                )}
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="seo_keywords">Mots-clés SEO</Label>
+                <Input
+                  id="seo_keywords"
+                  name="seo_keywords"
+                  value={formData.seo_keywords || ''}
+                  onChange={handleChange}
+                  placeholder="Ex: appartement paris, 3 pièces, 8ème arrondissement"
+                />
+                <p className="text-xs text-gray-500">
+                  Séparez les mots-clés par des virgules
+                </p>
+              </div>
+            </div>
+          </div>
+
           <div className="flex justify-end space-x-2 pt-4">
-            <Button 
-              type="button" 
-              variant="outline" 
-              onClick={() => navigate('/properties')}
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => navigate('/admin/properties')}
             >
               Annuler
             </Button>
-            <Button 
-              type="submit" 
+            <Button
+              type="submit"
               disabled={loading}
             >
               {loading ? (

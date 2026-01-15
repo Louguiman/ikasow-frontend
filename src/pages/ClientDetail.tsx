@@ -1,8 +1,8 @@
 import React from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import DashboardLayout from "@/components/layout/DashboardLayout";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { fetchTenantById, deleteTenant } from "@/lib/api/tenants";
+import { useGetClientByIdQuery, useDeleteClientMutation, useMatchPropertiesQuery } from "@/store/api/clientsApi";
+import { toast } from "sonner";
 import {
   Card,
   CardContent,
@@ -32,30 +32,49 @@ import {
   Edit,
   Trash,
   ArrowLeft,
+  Search,
+  Building,
 } from "lucide-react";
+import { PermissionGate } from "@/components/auth/PermissionGate";
+import { UserRole } from "@/lib/permissions";
+import { Badge } from "@/components/ui/badge";
 
 const ClientDetail: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
 
+  // Use RTK Query hooks
   const {
-    data: tenant,
+    data: client,
     isLoading,
     error,
-  } = useQuery({
-    queryKey: ["tenant", id],
-    queryFn: () => (id ? fetchTenantById(id) : null),
-    enabled: !!id,
+  } = useGetClientByIdQuery(id || '', {
+    skip: !id,
+  });
+
+  const [deleteClientMutation, { isLoading: isDeleting }] = useDeleteClientMutation();
+
+  // Fetch matched properties for this client
+  const {
+    data: matchedProperties,
+    isLoading: isLoadingMatches
+  } = useMatchPropertiesQuery({
+    type: client?.propertyType,
+    city: client?.city,
+    price: client?.budget,
+  }, {
+    skip: !client,
   });
 
   const handleDelete = async () => {
     if (!id) return;
 
-    const success = await deleteTenant(id);
-    if (success) {
-      queryClient.invalidateQueries({ queryKey: ["tenants"] });
+    try {
+      await deleteClientMutation(id).unwrap();
+      toast.success("Le client a été supprimé avec succès.");
       navigate("/clients");
+    } catch (error) {
+      toast.error("Erreur lors de la suppression du client.");
     }
   };
 
@@ -70,7 +89,7 @@ const ClientDetail: React.FC = () => {
     );
   }
 
-  if (error || !tenant) {
+  if (error || !client) {
     return (
       <DashboardLayout>
         <div className="bg-red-50 text-red-700 p-4 rounded-md">
@@ -118,55 +137,67 @@ const ClientDetail: React.FC = () => {
               <ArrowLeft className="h-4 w-4 mr-1" /> Retour
             </Button>
             <h1 className="text-2xl font-bold">
-              {tenant.first_name} {tenant.last_name}
+              {client.firstName} {client.lastName}
             </h1>
-            <span
-              className={`px-2 py-1 text-xs font-medium rounded-full ${getStatusColor(
-                tenant.status
-              )}`}
-            >
-              {tenant.status}
-            </span>
+            <Badge className={getStatusColor(client.status)}>
+              {client.status}
+            </Badge>
           </div>
           <div className="flex space-x-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => navigate(`/clients/edit/${tenant.id}`)}
+            <PermissionGate
+              allowedRoles={[
+                UserRole.PLATFORM_ADMIN,
+                UserRole.ADMIN,
+                UserRole.AGENT,
+              ]}
             >
-              <Edit className="h-4 w-4 mr-2" />
-              Modifier
-            </Button>
-            <AlertDialog>
-              <AlertDialogTrigger asChild>
-                <Button variant="destructive" size="sm">
-                  <Trash className="h-4 w-4 mr-2" />
-                  Supprimer
-                </Button>
-              </AlertDialogTrigger>
-              <AlertDialogContent>
-                <AlertDialogHeader>
-                  <AlertDialogTitle>Êtes-vous sûr ?</AlertDialogTitle>
-                  <AlertDialogDescription>
-                    Cette action ne peut pas être annulée. Cela supprimera
-                    définitivement le client
-                    {tenant.first_name} {tenant.last_name} et toutes les données
-                    associées.
-                  </AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                  <AlertDialogCancel>Annuler</AlertDialogCancel>
-                  <AlertDialogAction onClick={handleDelete}>
-                    Continuer
-                  </AlertDialogAction>
-                </AlertDialogFooter>
-              </AlertDialogContent>
-            </AlertDialog>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => navigate(`/clients/edit/${client.id}`)}
+              >
+                <Edit className="h-4 w-4 mr-2" />
+                Modifier
+              </Button>
+            </PermissionGate>
+            <PermissionGate
+              allowedRoles={[
+                UserRole.PLATFORM_ADMIN,
+                UserRole.ADMIN,
+                UserRole.AGENT,
+              ]}
+            >
+              <AlertDialog>
+                <AlertDialogTrigger asChild>
+                  <Button variant="destructive" size="sm" disabled={isDeleting}>
+                    {isDeleting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash className="h-4 w-4 mr-2" />}
+                    Supprimer
+                  </Button>
+                </AlertDialogTrigger>
+                <AlertDialogContent>
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>Êtes-vous sûr ?</AlertDialogTitle>
+                    <AlertDialogDescription>
+                      Cette action ne peut pas être annulée. Cela supprimera
+                      définitivement le client
+                      {client.firstName} {client.lastName} et toutes les données
+                      associées.
+                    </AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel>Annuler</AlertDialogCancel>
+                    <AlertDialogAction onClick={handleDelete}>
+                      Continuer
+                    </AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
+            </PermissionGate>
           </div>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <Card>
+          <Card className="md:col-span-1">
             <CardHeader>
               <CardTitle>Informations personnelles</CardTitle>
             </CardHeader>
@@ -174,73 +205,119 @@ const ClientDetail: React.FC = () => {
               <div className="flex items-center">
                 <User className="h-4 w-4 mr-2 text-gray-500" />
                 <span className="text-gray-700">
-                  {tenant.first_name} {tenant.last_name}
+                  {client.firstName} {client.lastName}
                 </span>
               </div>
               <div className="flex items-center">
                 <Mail className="h-4 w-4 mr-2 text-gray-500" />
                 <a
-                  href={`mailto:${tenant.email}`}
+                  href={`mailto:${client.email}`}
                   className="text-ikasow-blue hover:underline"
                 >
-                  {tenant.email}
+                  {client.email}
                 </a>
               </div>
-              {tenant.phone && (
+              {client.phone && (
                 <div className="flex items-center">
                   <Phone className="h-4 w-4 mr-2 text-gray-500" />
                   <a
-                    href={`tel:${tenant.phone}`}
+                    href={`tel:${client.phone}`}
                     className="text-ikasow-blue hover:underline"
                   >
-                    {tenant.phone}
+                    {client.phone}
                   </a>
                 </div>
               )}
-              {tenant.address && (
-                <div className="flex items-start">
-                  <MapPin className="h-4 w-4 mr-2 text-gray-500 mt-0.5" />
-                  <span className="text-gray-700">{tenant.address}</span>
-                </div>
-              )}
+              <div className="flex items-center">
+                <MapPin className="h-4 w-4 mr-2 text-gray-500" />
+                <span className="text-gray-700">
+                  {client.city || 'Ville non spécifiée'} {client.postalCode ? `(${client.postalCode})` : ''}
+                </span>
+              </div>
               <div className="flex items-center">
                 <Calendar className="h-4 w-4 mr-2 text-gray-500" />
                 <span className="text-gray-700">
-                  Client depuis {formatDate(tenant.created_at)}
+                  Client depuis {formatDate(client.createdAt)}
                 </span>
               </div>
             </CardContent>
           </Card>
 
-          {/* We'll add more cards here in future iterations for leases, payments, etc. */}
-          <Card>
+          <Card className="md:col-span-1">
             <CardHeader>
-              <CardTitle>Contrats de location</CardTitle>
+              <CardTitle>Préférences de recherche</CardTitle>
             </CardHeader>
-            <CardContent>
-              <p className="text-gray-500 italic">
-                Aucun contrat de location associé à ce client.
-              </p>
+            <CardContent className="space-y-4">
+              <div className="flex items-center justify-between">
+                <span className="text-sm text-gray-500">Budget Max:</span>
+                <span className="font-semibold">{client.budget ? `${client.budget.toLocaleString()} €` : 'N/A'}</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-sm text-gray-500">Type de bien:</span>
+                <span className="font-semibold capitalize">{client.propertyType || 'N/A'}</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-sm text-gray-500">Emplacement:</span>
+                <span className="font-semibold">{client.city || 'N/A'}</span>
+              </div>
+              {client.notes && (
+                <div className="mt-4">
+                  <span className="text-sm text-gray-500 block mb-1">Notes:</span>
+                  <p className="text-sm text-gray-700 bg-gray-50 p-3 rounded-md italic">
+                    {client.notes}
+                  </p>
+                </div>
+              )}
             </CardContent>
-            <CardFooter>
-              <Button variant="outline" size="sm" className="w-full">
-                Ajouter un contrat
-              </Button>
-            </CardFooter>
           </Card>
 
-          <Card>
-            <CardHeader>
-              <CardTitle>Paiements</CardTitle>
+          <Card className="md:col-span-1">
+            <CardHeader className="flex flex-row items-center justify-between space-y-0">
+              <CardTitle>Biens Correspondants</CardTitle>
+              <Search className="h-4 w-4 text-gray-400" />
             </CardHeader>
             <CardContent>
-              <p className="text-gray-500 italic">
-                Aucun paiement enregistré pour ce client.
-              </p>
+              {isLoadingMatches ? (
+                <div className="flex justify-center py-4">
+                  <Loader2 className="h-6 w-6 animate-spin text-ikasow-blue" />
+                </div>
+              ) : matchedProperties && matchedProperties.length > 0 ? (
+                <div className="space-y-3">
+                  {matchedProperties.slice(0, 5).map((property: any) => (
+                    <div
+                      key={property.id}
+                      className="flex items-center justify-between p-2 hover:bg-gray-50 rounded-md border border-transparent hover:border-gray-100 cursor-pointer transition-colors"
+                      onClick={() => navigate(`/admin/properties/${property.id}`)}
+                    >
+                      <div className="flex items-center overflow-hidden">
+                        <div className="w-10 h-10 bg-gray-100 rounded flex items-center justify-center mr-3 flex-shrink-0">
+                          <Building className="h-5 w-5 text-gray-400" />
+                        </div>
+                        <div className="overflow-hidden">
+                          <p className="text-sm font-medium truncate">{property.title}</p>
+                          <p className="text-xs text-gray-500">{property.price.toLocaleString()} € • {property.city}</p>
+                        </div>
+                      </div>
+                      <Badge variant="outline" className="text-[10px] ml-2">
+                        {Math.round(property.matchScore * 100)}%
+                      </Badge>
+                    </div>
+                  ))}
+                  {matchedProperties.length > 5 && (
+                    <Button variant="link" size="sm" className="w-full text-xs" onClick={() => navigate('/admin/properties')}>
+                      Voir tous les {matchedProperties.length} biens
+                    </Button>
+                  )}
+                </div>
+              ) : (
+                <p className="text-gray-500 italic text-sm text-center py-4">
+                  Aucun bien ne correspond aux critères actuels.
+                </p>
+              )}
             </CardContent>
             <CardFooter>
-              <Button variant="outline" size="sm" className="w-full">
-                Enregistrer un paiement
+              <Button variant="outline" size="sm" className="w-full" onClick={() => navigate(`/clients/edit/${client.id}`)}>
+                Ajuster les préférences
               </Button>
             </CardFooter>
           </Card>
