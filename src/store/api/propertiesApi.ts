@@ -46,18 +46,19 @@ export interface CreatePropertyDto {
   type: string;
   address: string;
   city: string;
-  postalCode?: string;
+  postalCode: string;
   price: number;
   size: number;
   rooms: number;
   bedrooms: number;
   bathrooms: number;
+  operationType: 'sale' | 'rent' | 'lease';
   seoTitle?: string;
   seoDescription?: string;
   seoKeywords?: string[];
 }
 
-export interface UpdatePropertyDto extends Partial<CreatePropertyDto> {}
+export interface UpdatePropertyDto extends Partial<CreatePropertyDto> { }
 
 export interface PropertyFilters {
   page?: number;
@@ -120,7 +121,7 @@ export const propertiesApi = createApi({
         if (filters.minPrice) params.append('minPrice', filters.minPrice.toString());
         if (filters.maxPrice) params.append('maxPrice', filters.maxPrice.toString());
         if (filters.status) params.append('status', filters.status);
-        
+
         return `?${params.toString()}`;
       },
       providesTags: ['Properties'],
@@ -172,7 +173,7 @@ export const propertiesApi = createApi({
       query: ({ id, file }) => {
         const formData = new FormData();
         formData.append('image', file);
-        
+
         return {
           url: `/${id}/images`,
           method: 'POST',
