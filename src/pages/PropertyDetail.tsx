@@ -14,17 +14,10 @@ import {
   Bed,
   Bath,
   Square,
-  Calendar,
-  Check,
-  X,
   Heart,
   Share2,
-  Phone,
-  Mail,
-  Star,
   Video,
   Camera,
-  User,
   Edit,
   Trash2,
   ArrowLeft,
@@ -67,19 +60,25 @@ import {
   usePublishPropertyMutation,
   useUnpublishPropertyMutation
 } from "@/store/api/propertiesApi";
+import { useCreateLeadMutation } from "@/store/api/leadsApi";
+import { ADMIN_ROUTES } from "@/lib/routes";
 import { PermissionGate } from "@/components/auth/PermissionGate";
 import { UserRole } from "@/lib/permissions";
 
 const PropertyDetail: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const [contactForm, setContactForm] = useState({
-    name: "",
+  const emptyContactForm = {
+    firstName: "",
+    lastName: "",
     email: "",
     phone: "",
     message:
       "Je suis intéressé(e) par cette propriété et je souhaiterais obtenir plus d'informations.",
-  });
+  };
+  const [contactForm, setContactForm] = useState({ ...emptyContactForm });
+
+  const [createLead, { isLoading: isSendingLead }] = useCreateLeadMutation();
 
   // Use RTK Query hooks
   const {
@@ -103,11 +102,32 @@ const PropertyDetail: React.FC = () => {
     });
   };
 
-  const handleContactSubmit = (e: React.FormEvent) => {
+  const handleContactSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    toast.success(
-      "Demande envoyée ! L'agent immobilier vous contactera prochainement."
-    );
+
+    if (contactForm.message.trim().length < 10) {
+      toast.error("Merci de détailler votre demande (10 caractères minimum).");
+      return;
+    }
+
+    try {
+      await createLead({
+        propertyId: property.id,
+        firstName: contactForm.firstName.trim(),
+        lastName: contactForm.lastName.trim(),
+        email: contactForm.email.trim(),
+        phone: contactForm.phone.trim(),
+        message: contactForm.message.trim(),
+      }).unwrap();
+      toast.success(
+        "Demande envoyée ! L'agent immobilier vous contactera prochainement."
+      );
+      setContactForm({ ...emptyContactForm });
+    } catch (error: any) {
+      toast.error(
+        error?.data?.message || "Erreur lors de l'envoi de la demande."
+      );
+    }
   };
 
   const handleFavorite = () => {
@@ -122,7 +142,7 @@ const PropertyDetail: React.FC = () => {
   };
 
   const handleEdit = () => {
-    navigate(`/admin/properties/edit/${id}`);
+    navigate(ADMIN_ROUTES.propertyEdit(id!));
   };
 
   const handleDelete = async () => {
@@ -131,7 +151,7 @@ const PropertyDetail: React.FC = () => {
     try {
       await deletePropertyMutation(id).unwrap();
       toast.success("Le bien immobilier a été supprimé avec succès.");
-      navigate("/admin/properties");
+      navigate(ADMIN_ROUTES.properties);
     } catch (error: any) {
       // Check if it's a 403 error
       if (error?.status === 403) {
@@ -197,101 +217,30 @@ const PropertyDetail: React.FC = () => {
     );
   }
 
-  // Mock data that we'll replace with real API data in future updates
+  /**
+   * Only real API data is rendered here.
+   *
+   * This used to spread a hand-written blob over the response: a fictional
+   * agent ("Sophie Martin", with a phone number and email), a 4.8 rating, three
+   * invented testimonials, a YouTube embed, `yearBuilt: 2005`,
+   * `parkingSpaces: 1` and hardcoded amenity/feature lists. None of it is a
+   * column on `Property`, and the agency is not even loaded, so a real listing
+   * displayed a made-up agent a client could call and fake reviews. The
+   * sections that consumed it have been removed rather than relabelled.
+   */
   const propertyWithFullDetails = {
     ...property,
-    area: property.size, // Map size to area for compatibility
-    imageUrl: '', // Placeholder for compatibility
-    fullAddress: `${property.address}, ${property.postalCode || ""} ${property.city
-      }, France`,
-    yearBuilt: 2005,
-    parkingSpaces: 1,
-    hasVideo: false,
-    amenities: [
-      "Ascenseur",
-      "Balcon",
-      "Chauffage central",
-      "Double vitrage",
-      "Cave",
-      "Interphone",
-      "Fibre optique",
-    ],
-    features: [
-      { name: "Climatisation", available: true },
-      { name: "Piscine", available: false },
-      { name: "Jardin", available: false },
-      { name: "Sécurité 24/7", available: true },
-      { name: "Parking", available: true },
-      { name: "Terrasse", available: false },
-      { name: "Accès PMR", available: true },
-      { name: "Domotique", available: true },
-    ],
+    area: property.size, // The entity calls it `size`; the UI says "surface".
+    fullAddress: `${property.address}, ${property.postalCode || ""} ${
+      property.city
+    }`,
     images:
       property.images && property.images.length > 0
         ? property.images.map((img) => ({
-          url: img.url,
-          alt: img.altText || `Image de ${property.title}`,
-        }))
-        : [
-          {
-            url: "https://via.placeholder.com/800x450?text=Image+principale",
-            alt: `Image principale de ${property.title}`,
-          },
-          {
-            url: "https://via.placeholder.com/400x400?text=Image+2",
-            alt: `Image 2 de ${property.title}`,
-          },
-          {
-            url: "https://via.placeholder.com/400x400?text=Image+3",
-            alt: `Image 3 de ${property.title}`,
-          },
-          {
-            url: "https://via.placeholder.com/400x400?text=Image+4",
-            alt: `Image 4 de ${property.title}`,
-          },
-          {
-            url: "https://via.placeholder.com/400x400?text=Image+5",
-            alt: `Image 5 de ${property.title}`,
-          },
-        ],
-    video: "https://www.youtube.com/embed/dQw4w9WgXcQ",
-    agent: {
-      id: "1",
-      name: "Sophie Martin",
-      photo:
-        "https://images.unsplash.com/photo-1573497019940-1c28c88b4f3e?auto=format&fit=crop&w=300&q=80",
-      agency: "Immobilier Prestige",
-      phone: "01 23 45 67 89",
-      email: "sophie.martin@immoprestige.fr",
-    },
-    rating: 4.8,
-    reviewCount: 12,
-    reviews: [
-      {
-        id: "1",
-        user: "Jean Dupont",
-        rating: 5,
-        date: "15/03/2025",
-        comment:
-          "Appartement conforme à la description. Visite très professionnelle et agent immobilier à l'écoute.",
-      },
-      {
-        id: "2",
-        user: "Marie Lambert",
-        rating: 4,
-        date: "02/03/2025",
-        comment:
-          "Bel appartement, lumineux comme annoncé. Seul bémol : un peu de bruit de la rue.",
-      },
-      {
-        id: "3",
-        user: "Thomas Petit",
-        rating: 5,
-        date: "18/02/2025",
-        comment:
-          "Je recommande vivement cet agent immobilier qui a été très efficace pour organiser les visites et répondre à mes questions.",
-      },
-    ],
+            url: img.url,
+            alt: img.altText || `Image de ${property.title}`,
+          }))
+        : [],
   };
 
   // Store the enhanced property in a variable
@@ -349,7 +298,7 @@ const PropertyDetail: React.FC = () => {
             <div className="flex items-center">
               <Button
                 variant="ghost"
-                onClick={() => navigate("/admin/properties")}
+                onClick={() => navigate(ADMIN_ROUTES.properties)}
                 className="mr-2"
               >
                 <ArrowLeft className="h-4 w-4 mr-2" />
@@ -363,11 +312,7 @@ const PropertyDetail: React.FC = () => {
             </div>
             <div className="flex space-x-2">
               <PermissionGate
-                allowedRoles={[
-                  UserRole.PLATFORM_ADMIN,
-                  UserRole.ADMIN,
-                  UserRole.AGENT,
-                ]}
+                route="PATCH /properties/:id/unpublish"
               >
                 {property.status === 'published' ? (
                   <Button
@@ -410,22 +355,14 @@ const PropertyDetail: React.FC = () => {
                 )}
               </PermissionGate>
               <PermissionGate
-                allowedRoles={[
-                  UserRole.PLATFORM_ADMIN,
-                  UserRole.ADMIN,
-                  UserRole.AGENT,
-                ]}
+                route="PATCH /properties/:id"
               >
                 <Button variant="outline" size="sm" onClick={handleEdit}>
                   <Edit className="h-4 w-4 mr-2" /> Modifier
                 </Button>
               </PermissionGate>
               <PermissionGate
-                allowedRoles={[
-                  UserRole.PLATFORM_ADMIN,
-                  UserRole.ADMIN,
-                  UserRole.AGENT,
-                ]}
+                route="DELETE /properties/:id"
               >
                 <AlertDialog>
                   <AlertDialogTrigger asChild>
@@ -510,15 +447,6 @@ const PropertyDetail: React.FC = () => {
               {property.slug && property.status === "published" && (
                 <div className="text-sm text-gray-500">
                   <span className="font-medium">Slug:</span> {property.slug}
-                </div>
-              )}
-              {enhancedProperty.rating && (
-                <div className="flex items-center">
-                  <Star className="h-4 w-4 text-amber-500 fill-amber-500 mr-1" />
-                  <span className="font-medium">{enhancedProperty.rating}</span>
-                  <span className="text-gray-500 ml-1">
-                    ({enhancedProperty.reviewCount} avis)
-                  </span>
                 </div>
               )}
             </div>
@@ -607,15 +535,6 @@ const PropertyDetail: React.FC = () => {
                       {enhancedProperty.area} m²
                     </span>
                   </div>
-                  <div className="flex flex-col items-center p-4 bg-gray-50 rounded-lg">
-                    <Calendar className="h-6 w-6 text-ikasow-blue mb-2" />
-                    <span className="text-gray-500 text-sm">
-                      Année de construction
-                    </span>
-                    <span className="font-medium text-lg">
-                      {enhancedProperty.yearBuilt}
-                    </span>
-                  </div>
                 </CardContent>
               </Card>
 
@@ -630,9 +549,6 @@ const PropertyDetail: React.FC = () => {
                   </TabsTrigger>
                   <TabsTrigger value="video" className="flex-1">
                     Vidéo
-                  </TabsTrigger>
-                  <TabsTrigger value="reviews" className="flex-1">
-                    Avis ({enhancedProperty.reviews.length})
                   </TabsTrigger>
                 </TabsList>
 
@@ -686,60 +602,10 @@ const PropertyDetail: React.FC = () => {
                             </TableCell>
                             <TableCell>{enhancedProperty.bathrooms}</TableCell>
                           </TableRow>
-                          <TableRow>
-                            <TableCell className="font-medium">
-                              Année de construction
-                            </TableCell>
-                            <TableCell>{enhancedProperty.yearBuilt}</TableCell>
-                          </TableRow>
-                          <TableRow>
-                            <TableCell className="font-medium">
-                              Places de parking
-                            </TableCell>
-                            <TableCell>
-                              {enhancedProperty.parkingSpaces}
-                            </TableCell>
-                          </TableRow>
                         </TableBody>
                       </Table>
                     </div>
 
-                    <div>
-                      <h4 className="font-medium mb-2">Équipements</h4>
-                      <ul className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                        {enhancedProperty.features.map((feature, index) => (
-                          <li key={index} className="flex items-center">
-                            {feature.available ? (
-                              <Check className="h-5 w-5 text-green-500 mr-2" />
-                            ) : (
-                              <X className="h-5 w-5 text-red-500 mr-2" />
-                            )}
-                            <span
-                              className={
-                                feature.available
-                                  ? ""
-                                  : "text-gray-400 line-through"
-                              }
-                            >
-                              {feature.name}
-                            </span>
-                          </li>
-                        ))}
-                      </ul>
-
-                      <h4 className="font-medium mb-2 mt-6">Commodités</h4>
-                      <div className="flex flex-wrap gap-2">
-                        {enhancedProperty.amenities.map((amenity, index) => (
-                          <Badge
-                            key={index}
-                            variant="secondary"
-                            className="bg-gray-100"
-                          >
-                            {amenity}
-                          </Badge>
-                        ))}
-                      </div>
-                    </div>
                   </div>
                 </TabsContent>
 
@@ -750,142 +616,25 @@ const PropertyDetail: React.FC = () => {
                   <h3 className="text-lg font-semibold mb-4">
                     Visite virtuelle
                   </h3>
-                  {enhancedProperty.hasVideo && enhancedProperty.video ? (
-                    <div className="aspect-w-16 aspect-h-9">
-                      <iframe
-                        src={enhancedProperty.video}
-                        title="Property Video Tour"
-                        className="w-full h-96 rounded-lg"
-                        allowFullScreen
-                      ></iframe>
-                    </div>
-                  ) : (
-                    <div className="text-center p-12 bg-gray-50 rounded-lg">
-                      <Video className="h-12 w-12 mx-auto text-gray-400 mb-4" />
-                      <p className="text-gray-500">
-                        Aucune vidéo disponible pour ce bien
-                      </p>
-                    </div>
-                  )}
-                </TabsContent>
-
-                <TabsContent
-                  value="reviews"
-                  className="p-4 bg-white rounded-lg border mt-4"
-                >
-                  <div className="flex items-center justify-between mb-6">
-                    <h3 className="text-lg font-semibold">
-                      Avis et commentaires
-                    </h3>
-                    <div className="flex items-center">
-                      <div className="flex">
-                        {[1, 2, 3, 4, 5].map((star) => (
-                          <Star
-                            key={star}
-                            className={`h-5 w-5 ${star <= Math.floor(enhancedProperty.rating)
-                                ? "text-amber-400 fill-amber-400"
-                                : "text-gray-300"
-                              }`}
-                          />
-                        ))}
-                      </div>
-                      <span className="ml-2 font-medium">
-                        {enhancedProperty.rating}
-                      </span>
-                      <span className="text-gray-500 ml-1">
-                        ({enhancedProperty.reviewCount} avis)
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="space-y-4">
-                    {enhancedProperty.reviews.map((review) => (
-                      <div key={review.id} className="border-b pb-4">
-                        <div className="flex justify-between mb-2">
-                          <div className="flex items-center">
-                            <div className="h-10 w-10 rounded-full bg-gray-200 flex items-center justify-center mr-3">
-                              <User className="h-6 w-6 text-gray-500" />
-                            </div>
-                            <div>
-                              <div className="font-medium">{review.user}</div>
-                              <div className="text-sm text-gray-500">
-                                {review.date}
-                              </div>
-                            </div>
-                          </div>
-                          <div className="flex">
-                            {[1, 2, 3, 4, 5].map((star) => (
-                              <Star
-                                key={star}
-                                className={`h-4 w-4 ${star <= review.rating
-                                    ? "text-amber-400 fill-amber-400"
-                                    : "text-gray-300"
-                                  }`}
-                              />
-                            ))}
-                          </div>
-                        </div>
-                        <p className="text-gray-700">{review.comment}</p>
-                      </div>
-                    ))}
+                  {/* There is no video column on Property. This used to embed a
+                      hardcoded YouTube id, so the tab always showed the same
+                      unrelated clip. */}
+                  <div className="text-center p-12 bg-gray-50 rounded-lg">
+                    <Video className="h-12 w-12 mx-auto text-gray-400 mb-4" />
+                    <p className="text-gray-500">
+                      Aucune vidéo disponible pour ce bien
+                    </p>
                   </div>
                 </TabsContent>
               </Tabs>
             </div>
 
-            {/* Right Column - Agent Info & Contact Form */}
+            {/* Right Column - Contact Form */}
             <div className="space-y-6">
-              {/* Agent Info */}
-              <Card>
-                <CardContent className="p-0">
-                  <div className="p-6">
-                    <div className="flex items-center">
-                      <div className="w-16 h-16 rounded-full overflow-hidden mr-4 border">
-                        <img
-                          src={enhancedProperty.agent.photo}
-                          alt={enhancedProperty.agent.name}
-                          className="w-full h-full object-cover"
-                          onError={(e) => {
-                            (e.target as HTMLImageElement).src =
-                              "https://via.placeholder.com/80x80?text=Agent";
-                          }}
-                        />
-                      </div>
-                      <div>
-                        <h3 className="font-semibold text-lg">
-                          {enhancedProperty.agent.name}
-                        </h3>
-                        <p className="text-sm text-gray-500">
-                          {enhancedProperty.agent.agency}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="flex flex-col space-y-3 mt-6">
-                      <a
-                        href={`tel:${enhancedProperty.agent.phone}`}
-                        className="flex items-center text-gray-700 hover:text-ikasow-blue"
-                      >
-                        <Phone className="h-5 w-5 mr-3 text-ikasow-blue" />
-                        {enhancedProperty.agent.phone}
-                      </a>
-                      <a
-                        href={`mailto:${enhancedProperty.agent.email}`}
-                        className="flex items-center text-gray-700 hover:text-ikasow-blue"
-                      >
-                        <Mail className="h-5 w-5 mr-3 text-ikasow-blue" />
-                        {enhancedProperty.agent.email}
-                      </a>
-                    </div>
-                  </div>
-
-                  <div className="border-t p-4 flex justify-center">
-                    <Button className="w-full bg-ikasow-blue">
-                      Voir tous les biens de cet agent
-                    </Button>
-                  </div>
-                </CardContent>
-              </Card>
+              {/* No agent card: `Property` has no agent relation and the API
+                  does not load the agency, so the only thing available to
+                  render was a hardcoded person. The contact form below files a
+                  real lead instead. */}
 
               {/* Contact Form */}
               <Card>
@@ -894,21 +643,41 @@ const PropertyDetail: React.FC = () => {
                 </CardHeader>
                 <CardContent>
                   <form onSubmit={handleContactSubmit} className="space-y-4">
-                    <div>
-                      <label
-                        htmlFor="name"
-                        className="block text-sm font-medium mb-1"
-                      >
-                        Nom complet
-                      </label>
-                      <Input
-                        id="name"
-                        name="name"
-                        value={contactForm.name}
-                        onChange={handleContactChange}
-                        placeholder="Votre nom"
-                        required
-                      />
+                    <div className="grid grid-cols-2 gap-4">
+                      <div>
+                        <label
+                          htmlFor="firstName"
+                          className="block text-sm font-medium mb-1"
+                        >
+                          Prénom
+                        </label>
+                        <Input
+                          id="firstName"
+                          name="firstName"
+                          value={contactForm.firstName}
+                          onChange={handleContactChange}
+                          placeholder="Prénom"
+                          minLength={2}
+                          required
+                        />
+                      </div>
+                      <div>
+                        <label
+                          htmlFor="lastName"
+                          className="block text-sm font-medium mb-1"
+                        >
+                          Nom
+                        </label>
+                        <Input
+                          id="lastName"
+                          name="lastName"
+                          value={contactForm.lastName}
+                          onChange={handleContactChange}
+                          placeholder="Nom"
+                          minLength={2}
+                          required
+                        />
+                      </div>
                     </div>
 
                     <div>
@@ -942,6 +711,8 @@ const PropertyDetail: React.FC = () => {
                         value={contactForm.phone}
                         onChange={handleContactChange}
                         placeholder="Votre numéro de téléphone"
+                        minLength={5}
+                        maxLength={20}
                         required
                       />
                     </div>
@@ -960,12 +731,18 @@ const PropertyDetail: React.FC = () => {
                         onChange={handleContactChange}
                         placeholder="Votre message"
                         rows={4}
+                        minLength={10}
+                        maxLength={1000}
                         required
                       />
                     </div>
 
-                    <Button type="submit" className="w-full bg-ikasow-blue">
-                      Envoyer ma demande
+                    <Button
+                      type="submit"
+                      className="w-full bg-ikasow-blue"
+                      disabled={isSendingLead}
+                    >
+                      {isSendingLead ? "Envoi en cours..." : "Envoyer ma demande"}
                     </Button>
 
                     <p className="text-xs text-gray-500 text-center mt-3">

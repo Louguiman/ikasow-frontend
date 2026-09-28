@@ -4,41 +4,43 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useNavigate } from 'react-router-dom';
+import { ADMIN_ROUTES } from '@/lib/routes';
+import type { Client } from '@/store/api/clientsApi';
 import { User, Mail, Phone, MapPin, Calendar, ExternalLink } from 'lucide-react';
 
-export interface ClientProps {
-  id: string;
-  first_name: string;
-  last_name: string;
-  email: string;
-  phone?: string;
-  address?: string;
-  status: string;
-  type?: string; // For backward compatibility
-  createdAt?: string; // For backward compatibility
-  created_at?: string;
-}
+/**
+ * The API shape, unchanged.
+ *
+ * This used to be a snake_case Supabase row with `type`/`created_at` kept "for
+ * backward compatibility", and `Clients.tsx` reshaped every response into it.
+ * That transform dropped fields and invented an `address` the Client entity
+ * does not have, so the cards rendered blanks.
+ */
+export type ClientProps = Client;
 
 const ClientCard: React.FC<{ client: ClientProps }> = ({ client }) => {
   const navigate = useNavigate();
 
+  // The API returns the ClientStatus enum (lowercase). The French labels and the
+  // old 'locataire'/'propriétaire' spellings are kept as fallbacks so a card
+  // rendered from cached pre-migration data still gets a sensible colour.
   const getStatusColor = (status: string) => {
     switch (status) {
+      case 'active':
       case 'Actif':
-        return 'bg-green-100 text-green-800';
-      case 'Prospect':
-        return 'bg-blue-100 text-blue-800';
-      case 'Ancien':
-        return 'bg-gray-100 text-gray-800';
-      case 'En attente':
-        return 'bg-amber-100 text-amber-800';
-      // Support for previous status names (backward compatibility)
       case 'locataire':
         return 'bg-green-100 text-green-800';
+      case 'prospect':
+      case 'Prospect':
+        return 'bg-blue-100 text-blue-800';
+      case 'former':
+      case 'Ancien':
+        return 'bg-gray-100 text-gray-800';
+      case 'pending':
+      case 'En attente':
+        return 'bg-amber-100 text-amber-800';
       case 'propriétaire':
         return 'bg-purple-100 text-purple-800';
-      case 'prospect':
-        return 'bg-blue-100 text-blue-800';
       default:
         return 'bg-gray-100 text-gray-800';
     }
@@ -55,12 +57,15 @@ const ClientCard: React.FC<{ client: ClientProps }> = ({ client }) => {
   };
 
   const handleClick = () => {
-    navigate(`/clients/${client.id}`);
+    navigate(ADMIN_ROUTES.clientDetail(client.id));
   };
 
-  const name = `${client.first_name} ${client.last_name}`;
-  const status = client.status || client.type || 'N/A';
-  const createdDate = client.created_at || client.createdAt;
+  const name = `${client.firstName} ${client.lastName}`;
+  const status = client.status;
+  const createdDate = client.createdAt;
+  // The Client entity has no address column; the locations it is looking for
+  // are the closest thing to one.
+  const locations = (client.preferredLocation || []).join(', ');
 
   return (
     <Card className="overflow-hidden transition-all duration-300 hover:shadow-md cursor-pointer" onClick={handleClick}>
@@ -72,7 +77,7 @@ const ClientCard: React.FC<{ client: ClientProps }> = ({ client }) => {
           </div>
           <Button variant="ghost" size="icon" onClick={(e) => {
             e.stopPropagation();
-            navigate(`/clients/${client.id}`);
+            navigate(ADMIN_ROUTES.clientDetail(client.id));
           }}>
             <ExternalLink className="h-4 w-4" />
           </Button>
@@ -91,10 +96,10 @@ const ClientCard: React.FC<{ client: ClientProps }> = ({ client }) => {
             </div>
           )}
           
-          {client.address && (
+          {locations && (
             <div className="flex items-start">
               <MapPin className="h-4 w-4 mr-2 text-gray-500 mt-0.5" />
-              <span className="text-gray-700 line-clamp-1">{client.address}</span>
+              <span className="text-gray-700 line-clamp-1">{locations}</span>
             </div>
           )}
           

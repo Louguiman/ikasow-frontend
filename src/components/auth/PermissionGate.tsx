@@ -1,54 +1,51 @@
 import { ReactNode } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
-import { UserRole } from '@/lib/permissions';
+import { roleAllows, type AnyRule } from '@/lib/permissions';
 
 interface PermissionGateProps {
   children: ReactNode;
-  allowedRoles: UserRole[] | string[];
+  /**
+   * The backend route this gate protects, e.g. `'DELETE /clients/:id'`. Roles are
+   * resolved from `PERMISSION_MATRIX` in `src/lib/permissions.ts`.
+   *
+   * This is deliberately a route and not a hand-written `allowedRoles` array: the
+   * matrix is checked against the Nest `@Roles` decorators by
+   * `permissions.contract.test.ts`, whereas an inline array bypasses that check and
+   * drifts silently. The client delete button was offered to agents that way, and the
+   * backend answered 403.
+   */
+  route: AnyRule;
   fallback?: ReactNode;
-  requireAll?: boolean; // If true, user must have all roles (AND logic), otherwise any role (OR logic)
 }
 
 /**
- * PermissionGate component - Conditionally renders children based on user role
- * 
+ * Renders `children` only if the current role is admitted by the backend route named
+ * in `route`.
+ *
+ * This is cosmetic. The backend guards are authoritative: this component decides
+ * which buttons render, so an over-permissive gate yields a 403 on click and an
+ * over-restrictive one hides a permitted action. Do not treat it as access control.
+ *
  * @example
- * // Show content only to admins
- * <PermissionGate allowedRoles={[UserRole.ADMIN, UserRole.PLATFORM_ADMIN]}>
- *   <AdminPanel />
+ * // Agents can create a client, so the button shows for them.
+ * <PermissionGate route="POST /clients">
+ *   <AddClientButton />
  * </PermissionGate>
- * 
+ *
  * @example
- * // Show content to admins, with fallback for others
- * <PermissionGate 
- *   allowedRoles={[UserRole.ADMIN]} 
- *   fallback={<div>Access Denied</div>}
- * >
- *   <AdminPanel />
+ * // Only an admin may delete a client, even though agents may edit one.
+ * <PermissionGate route="DELETE /clients/:id" fallback={<DisabledHint />}>
+ *   <DeleteClientButton />
  * </PermissionGate>
  */
-export const PermissionGate = ({ 
-  children, 
-  allowedRoles, 
-  fallback = null,
-  requireAll = false 
-}: PermissionGateProps) => {
+export const PermissionGate = ({ children, route, fallback = null }: PermissionGateProps) => {
   const { user, userType } = useAuth();
-  
-  // Get user role from context
-  const userRole = (userType || (user as any)?.role) as string | undefined;
 
-  // If no user or no role, deny access
-  if (!userRole) {
-    return <>{fallback}</>;
-  }
+  // userType is the role the token carries; the stored user object is the fallback for
+  // a session restored from localStorage before the context has resolved.
+  const userRole = (userType || (user as { role?: string } | undefined)?.role) ?? undefined;
 
-  // Check if user has required role(s)
-  const hasPermission = requireAll
-    ? allowedRoles.every(role => role === userRole)
-    : allowedRoles.some(role => role === userRole);
-
-  if (!hasPermission) {
+  if (!roleAllows(userRole, route)) {
     return <>{fallback}</>;
   }
 
@@ -56,22 +53,15 @@ export const PermissionGate = ({
 };
 
 /**
- * Hook version of PermissionGate for conditional logic
- * 
+ * Hook form of {@link PermissionGate}, for conditional logic that cannot wrap JSX.
+ *
  * @example
- * const hasAccess = useHasPermission([UserRole.ADMIN]);
- * if (!hasAccess) return null;
+ * if (useHasPermission('DELETE /documents/:id')) { ... }
  */
-export const useHasPermission = (
-  allowedRoles: UserRole[] | string[],
-  requireAll: boolean = false
-): boolean => {
+export const useHasPermission = (route: AnyRule): boolean => {
   const { user, userType } = useAuth();
-  const userRole = (userType || (user as any)?.role) as string | undefined;
 
-  if (!userRole) return false;
+  const userRole = (userType || (user as { role?: string } | undefined)?.role) ?? undefined;
 
-  return requireAll
-    ? allowedRoles.every(role => role === userRole)
-    : allowedRoles.some(role => role === userRole);
+  return roleAllows(userRole, route);
 };

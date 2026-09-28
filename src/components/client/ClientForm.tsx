@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { ADMIN_ROUTES } from '@/lib/routes';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -34,11 +35,11 @@ const ClientForm: React.FC<ClientFormProps> = ({
         lastName: '',
         email: '',
         phone: '',
-        city: '',
-        postalCode: '',
-        status: 'Prospect',
-        budget: 0,
-        propertyType: '',
+        status: 'prospect',
+        budgetMin: 0,
+        budgetMax: 0,
+        preferredPropertyType: [],
+        preferredLocation: [],
         notes: ''
     });
 
@@ -49,11 +50,11 @@ const ClientForm: React.FC<ClientFormProps> = ({
                 lastName: initialData.lastName || '',
                 email: initialData.email || '',
                 phone: initialData.phone || '',
-                city: initialData.city || '',
-                postalCode: initialData.postalCode || '',
-                status: initialData.status || 'Prospect',
-                budget: initialData.budget || 0,
-                propertyType: initialData.propertyType || '',
+                status: initialData.status || 'prospect',
+                budgetMin: initialData.budgetMin || 0,
+                budgetMax: initialData.budgetMax || 0,
+                preferredPropertyType: initialData.preferredPropertyType || [],
+                preferredLocation: initialData.preferredLocation || [],
                 notes: initialData.notes || ''
             });
         }
@@ -63,9 +64,29 @@ const ClientForm: React.FC<ClientFormProps> = ({
         const { name, value } = e.target;
         setFormData(prev => ({
             ...prev,
-            [name]: name === 'budget' ? parseFloat(value) || 0 : value
+            [name]:
+                name === 'budgetMin' || name === 'budgetMax'
+                    ? parseFloat(value) || 0
+                    : value
         }));
     };
+
+    // preferredPropertyType / preferredLocation are `simple-array` columns, so
+    // the DTO takes string[]. The form edits them as a comma separated line.
+    const handleListChange = (field: 'preferredPropertyType' | 'preferredLocation') => (
+        e: React.ChangeEvent<HTMLInputElement>
+    ) => {
+        setFormData(prev => ({
+            ...prev,
+            [field]: e.target.value
+                .split(',')
+                .map((entry) => entry.trim())
+                .filter(Boolean)
+        }));
+    };
+
+    const preferredPropertyTypeText = (formData.preferredPropertyType || []).join(', ');
+    const preferredLocationText = (formData.preferredLocation || []).join(', ');
 
     const handleSelectChange = (name: string, value: string) => {
         setFormData(prev => ({ ...prev, [name]: value }));
@@ -78,11 +99,11 @@ const ClientForm: React.FC<ClientFormProps> = ({
             if (isEditing && initialData?.id) {
                 await updateClient({ id: initialData.id, data: formData }).unwrap();
                 toast.success("Client mis à jour avec succès");
-                navigate(`/clients/${initialData.id}`);
+                navigate(ADMIN_ROUTES.clientDetail(initialData.id));
             } else {
                 const result = await createClient(formData).unwrap();
                 toast.success("Client créé avec succès");
-                navigate(`/clients/${result.id}`);
+                navigate(ADMIN_ROUTES.clientDetail(result.id));
             }
         } catch (error: any) {
             console.error("Error submitting client form:", error);
@@ -100,7 +121,7 @@ const ClientForm: React.FC<ClientFormProps> = ({
                         <Button
                             type="button"
                             variant="ghost"
-                            onClick={() => navigate('/clients')}
+                            onClick={() => navigate(ADMIN_ROUTES.clients)}
                             className="mr-2"
                         >
                             <ArrowLeft className="h-4 w-4 mr-2" />
@@ -161,28 +182,6 @@ const ClientForm: React.FC<ClientFormProps> = ({
                         </div>
 
                         <div className="space-y-2">
-                            <Label htmlFor="city">Ville</Label>
-                            <Input
-                                id="city"
-                                name="city"
-                                value={formData.city || ''}
-                                onChange={handleChange}
-                                placeholder="Paris"
-                            />
-                        </div>
-
-                        <div className="space-y-2">
-                            <Label htmlFor="postalCode">Code Postal</Label>
-                            <Input
-                                id="postalCode"
-                                name="postalCode"
-                                value={formData.postalCode || ''}
-                                onChange={handleChange}
-                                placeholder="75001"
-                            />
-                        </div>
-
-                        <div className="space-y-2">
                             <Label htmlFor="status">Statut</Label>
                             <Select
                                 value={formData.status}
@@ -193,40 +192,67 @@ const ClientForm: React.FC<ClientFormProps> = ({
                                     <SelectValue placeholder="Statut du client" />
                                 </SelectTrigger>
                                 <SelectContent>
-                                    <SelectItem value="Prospect">Prospect</SelectItem>
-                                    <SelectItem value="En attente">En attente</SelectItem>
-                                    <SelectItem value="Actif">Actif</SelectItem>
-                                    <SelectItem value="Ancien">Ancien</SelectItem>
+                                    {/* Values are the ClientStatus enum; only the
+                                        labels are French. "En attente" was never a
+                                        ClientStatus value, so it is gone. */}
+                                    <SelectItem value="prospect">Prospect</SelectItem>
+                                    <SelectItem value="active">Actif</SelectItem>
+                                    <SelectItem value="former">Ancien</SelectItem>
                                 </SelectContent>
                             </Select>
                         </div>
 
                         <div className="space-y-2">
-                            <Label htmlFor="propertyType">Type de bien recherché</Label>
-                            <Select
-                                value={formData.propertyType}
-                                onValueChange={(value) => handleSelectChange('propertyType', value)}
-                            >
-                                <SelectTrigger>
-                                    <SelectValue placeholder="Sélectionner un type" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="appartement">Appartement</SelectItem>
-                                    <SelectItem value="maison">Maison</SelectItem>
-                                    <SelectItem value="terrain">Terrain</SelectItem>
-                                    <SelectItem value="bureau">Bureau</SelectItem>
-                                    <SelectItem value="commerce">Commerce</SelectItem>
-                                </SelectContent>
-                            </Select>
-                        </div>
-
-                        <div className="space-y-2">
-                            <Label htmlFor="budget">Budget Maximum (€)</Label>
+                            <Label htmlFor="preferredPropertyType">
+                                Types de bien recherchés
+                            </Label>
                             <Input
-                                id="budget"
-                                name="budget"
+                                id="preferredPropertyType"
+                                name="preferredPropertyTypeText"
+                                value={preferredPropertyTypeText}
+                                onChange={handleListChange('preferredPropertyType')}
+                                placeholder="appartement, maison"
+                            />
+                            <p className="text-xs text-gray-500">
+                                Séparez les types par des virgules
+                            </p>
+                        </div>
+
+                        <div className="space-y-2">
+                            <Label htmlFor="preferredLocation">
+                                Localisations souhaitées
+                            </Label>
+                            <Input
+                                id="preferredLocation"
+                                name="preferredLocationText"
+                                value={preferredLocationText}
+                                onChange={handleListChange('preferredLocation')}
+                                placeholder="Paris, Lyon"
+                            />
+                            <p className="text-xs text-gray-500">
+                                Séparez les villes par des virgules
+                            </p>
+                        </div>
+
+                        <div className="space-y-2">
+                            <Label htmlFor="budgetMin">Budget minimum (€)</Label>
+                            <Input
+                                id="budgetMin"
+                                name="budgetMin"
                                 type="number"
-                                value={formData.budget}
+                                value={formData.budgetMin}
+                                onChange={handleChange}
+                                placeholder="150000"
+                            />
+                        </div>
+
+                        <div className="space-y-2">
+                            <Label htmlFor="budgetMax">Budget maximum (€)</Label>
+                            <Input
+                                id="budgetMax"
+                                name="budgetMax"
+                                type="number"
+                                value={formData.budgetMax}
                                 onChange={handleChange}
                                 placeholder="250000"
                             />
@@ -249,7 +275,7 @@ const ClientForm: React.FC<ClientFormProps> = ({
                         <Button
                             type="button"
                             variant="outline"
-                            onClick={() => navigate('/clients')}
+                            onClick={() => navigate(ADMIN_ROUTES.clients)}
                             disabled={isLoading}
                         >
                             Annuler

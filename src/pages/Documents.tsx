@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useDebounce } from "@/hooks/useDebounce";
 import DashboardLayout from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import {
@@ -9,19 +9,6 @@ import {
   CardDescription,
   CardContent,
 } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { Loader2, Plus, Search, FileText, File, Download } from "lucide-react";
-import { format } from "date-fns";
-import { fr } from "date-fns/locale";
-import { useQuery } from "@tanstack/react-query";
-import { fetchDocuments, getDocumentTypeOptions } from "@/lib/api/documents";
 import {
   Table,
   TableBody,
@@ -30,110 +17,134 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Loader2, Plus, FileText, Search } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { useNavigate } from "react-router-dom";
+import { toast } from "sonner";
+import { ADMIN_ROUTES } from "@/lib/routes";
+import { downloadDocumentFile } from "@/lib/documentFile";
+import {
+  useGetDocumentsQuery,
+  DOCUMENT_TYPE_LABELS,
+  formatFileSize,
+  type DocumentType,
+} from "@/store/api/documentsApi";
+import { PermissionGate } from "@/components/auth/PermissionGate";
+import { UserRole } from "@/lib/permissions";
 
-import { deleteDocument } from "@/lib/api/documents";
-
+/**
+ * Lists real documents.
+ *
+ * This page used to read `src/lib/api/documents.ts`, which queried a hardcoded
+ * Supabase project. There was no table behind it, so it could only ever have shown
+ * rows that did not exist; `document_type` was filtered with the French label as
+ * the value, and documents were linked through a `related_id` + `related_type`
+ * pair with no referential integrity.
+ *
+ * The download is a `fetch` with the bearer token rather than an `<a href>`:
+ * `/documents/:id/file` is authenticated, and a browser navigation cannot send an
+ * `Authorization` header, so a link would 403 on a document the user is entitled
+ * to.
+ */
 const Documents = () => {
-  const [deleting, setDeleting] = useState<string | null>(null);
+  const navigate = useNavigate();
+  const [page, setPage] = useState(1);
+  const [typeFilter, setTypeFilter] = useState<DocumentType | "">("");
+  const [searchTerm, setSearchTerm] = useState("");
+  const debouncedSearch = useDebounce(searchTerm);
 
-  const handleDelete = async (id: string) => {
-    setDeleting(id);
-    const success = await deleteDocument(id);
-    if (success) {
-      window.location.reload(); // Reload to update the list after deletion
-    }
-    setDeleting(null);
+  // "all" is display-only: passing `documentType=all` through is a 400 now that
+  // the parameter is validated against the enum.
+  const handleTypeChange = (value: string) => {
+    setTypeFilter(value === "all" ? "" : (value as DocumentType));
+    setPage(1);
   };
 
-  const navigate = useNavigate();
-  const [searchTerm, setSearchTerm] = useState("");
-  const [typeFilter, setTypeFilter] = useState("all");
-
-  // Fetch documents with optional type filter
-  const { data: documents, isLoading } = useQuery({
-    queryKey: ["documents", typeFilter],
-    queryFn: () => {
-      const filters: Record<string, any> = {};
-      if (typeFilter !== "all") {
-        filters.document_type = typeFilter;
-      }
-      return fetchDocuments(filters);
-    },
+  const { data, isLoading, error } = useGetDocumentsQuery({
+    page,
+    limit: 20,
+    ...(typeFilter && { documentType: typeFilter }),
+    ...(debouncedSearch && { search: debouncedSearch }),
   });
 
-  // Client-side filtering by search term
-  const filteredDocuments = documents
-    ? documents.filter((doc) => {
-        return (
-          !searchTerm ||
-          doc.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-          (doc.description &&
-            doc.description.toLowerCase().includes(searchTerm.toLowerCase()))
-        );
-      })
-    : [];
-
-  const formatDate = (dateString: string) => {
-    const date = new Date(dateString);
-    return format(date, "dd MMMM yyyy", { locale: fr });
+  const handleSearchChange = (value: string) => {
+    setSearchTerm(value);
+    setPage(1);
   };
 
-  const getDocumentIcon = (docType: string) => {
-    switch (docType) {
-      case "Contrat de bail":
-        return <FileText className="h-4 w-4" />;
-      case "État des lieux":
-        return <FileText className="h-4 w-4" />;
-      case "Facture":
-        return <FileText className="h-4 w-4" />;
-      case "Quittance de loyer":
-        return <FileText className="h-4 w-4" />;
-      default:
-        return <File className="h-4 w-4" />;
+  const handleDownload = async (id: string) => {
+    try {
+      await downloadDocumentFile(id);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Téléchargement impossible.");
     }
   };
 
-  const documentTypeOptions = getDocumentTypeOptions();
+  // `createdAt` is a real timestamptz, so `toLocaleDateString` and a slice are
+  // not interchangeable: slicing a timestamp keeps "2026-01-04T09:00:00.000Z".
+  const formatDateTime = (value?: string) =>
+    value ? new Date(value).toLocaleDateString("fr-FR") : "—";
+
+  const documents = data?.data ?? [];
+  const total = data?.total ?? 0;
+  const totalPages = data?.totalPages ?? 1;
 
   return (
     <DashboardLayout>
       <div className="space-y-6">
-        <div className="flex items-center justify-between">
-          <h1 className="text-2xl font-bold tracking-tight">
-            Gestion des Documents
-          </h1>
-          <Button onClick={() => navigate("/documents/new")}>
-            <Plus className="mr-2 h-4 w-4" /> Ajouter un document
-          </Button>
+        <div className="flex justify-between items-center">
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight">Documents</h1>
+            <p className="text-sm text-gray-500">
+              Contrats, quittances, états des lieux et pièces justificatives.
+            </p>
+          </div>
+          <PermissionGate
+            route="POST /documents"
+          >
+            <Button onClick={() => navigate(ADMIN_ROUTES.documentNew())}>
+              <Plus className="mr-2 h-4 w-4" />
+              Nouveau document
+            </Button>
+          </PermissionGate>
         </div>
 
         <Card>
           <CardHeader>
-            <CardTitle>Bibliothèque de documents</CardTitle>
+            <CardTitle>Liste des documents</CardTitle>
             <CardDescription>
-              Tous vos documents contractuels et administratifs
+              {total} document{total > 1 ? "s" : ""}
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-6">
-              <div className="relative w-full md:w-auto">
-                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
-                <Input
-                  placeholder="Rechercher un document..."
-                  className="pl-10 w-full md:w-80"
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                />
+            <div className="flex flex-col sm:flex-row gap-4 mb-6">
+              <div className="flex-1">
+                <div className="relative">
+                  <Search className="absolute left-2 top-2.5 h-4 w-4 text-gray-400" />
+                  <Input
+                    placeholder="Rechercher un document..."
+                    className="pl-8"
+                    value={searchTerm}
+                    onChange={(e) => handleSearchChange(e.target.value)}
+                  />
+                </div>
               </div>
-              <Select value={typeFilter} onValueChange={setTypeFilter}>
-                <SelectTrigger className="w-full md:w-48">
-                  <SelectValue placeholder="Type de document" />
+              <Select value={typeFilter || "all"} onValueChange={handleTypeChange}>
+                <SelectTrigger className="w-full sm:w-56">
+                  <SelectValue placeholder="Tous les types" />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">Tous les types</SelectItem>
-                  {documentTypeOptions.map((option) => (
-                    <SelectItem key={option.value} value={option.value}>
-                      {option.label}
+                  {(Object.keys(DOCUMENT_TYPE_LABELS) as DocumentType[]).map((type) => (
+                    <SelectItem key={type} value={type}>
+                      {DOCUMENT_TYPE_LABELS[type]}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -141,107 +152,112 @@ const Documents = () => {
             </div>
 
             {isLoading ? (
-              <div className="flex justify-center items-center py-12">
-                <Loader2 className="h-8 w-8 animate-spin text-ikasow-blue" />
-                <span className="ml-2 text-ikasow-blue">
-                  Chargement des documents...
-                </span>
+              <div className="flex justify-center items-center py-8">
+                <Loader2 className="h-6 w-6 animate-spin text-ikasow-blue" />
               </div>
-            ) : filteredDocuments.length > 0 ? (
-              <div className="rounded-md border overflow-hidden">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Type</TableHead>
-                      <TableHead>Titre</TableHead>
-                      <TableHead>Date d'ajout</TableHead>
-                      <TableHead className="text-right">Actions</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {filteredDocuments.map((doc) => (
-                      <TableRow
-                        key={doc.id}
-                        className="cursor-pointer hover:bg-gray-50"
-                        onClick={() => navigate(`/documents/${doc.id}`)}
-                      >
-                        <TableCell>
-                          <div className="flex items-center">
-                            {getDocumentIcon(doc.document_type)}
-                            <span className="ml-2">{doc.document_type}</span>
-                          </div>
-                        </TableCell>
-                        <TableCell className="font-medium">
-                          {doc.title}
-                          {doc.description && (
-                            <div className="text-xs text-gray-500 mt-1">
-                              {doc.description}
-                            </div>
-                          )}
-                        </TableCell>
-                        <TableCell>{formatDate(doc.created_at)}</TableCell>
-                        <TableCell className="text-right">
-                          <div className="flex justify-end space-x-2">
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() =>
-                                navigate(`/documents/edit/${doc.id}`)
-                              }
-                            >
-                              Modifier
-                            </Button>
-                            <Button
-                              variant="destructive"
-                              size="sm"
-                              onClick={async (e) => {
-                                e.stopPropagation();
-                                if (
-                                  window.confirm(
-                                    "Êtes-vous sûr de vouloir supprimer ce document ?"
-                                  )
-                                ) {
-                                  await handleDelete(doc.id);
-                                }
-                              }}
-                            >
-                              Supprimer
-                            </Button>
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                window.open(doc.file_url, "_blank");
-                              }}
-                            >
-                              <Download className="h-4 w-4 mr-2" />
-                              Télécharger
-                            </Button>
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
+            ) : error ? (
+              <div className="text-center py-8 text-red-600">
+                Erreur lors du chargement des documents.
+              </div>
+            ) : documents.length === 0 ? (
+              <div className="text-center py-8 text-gray-500">
+                <FileText className="mx-auto h-8 w-8 mb-2 text-gray-400" />
+                Aucun document trouvé.
               </div>
             ) : (
-              <div className="flex flex-col items-center justify-center py-12 text-center">
-                <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mb-4">
-                  <FileText className="h-8 w-8 text-gray-400" />
-                </div>
-                <h3 className="text-lg font-medium text-gray-900">
-                  Aucun document trouvé
-                </h3>
-                <p className="mt-1 text-sm text-gray-500">
-                  Commencez par ajouter vos premiers documents.
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Intitulé</TableHead>
+                    <TableHead>Type</TableHead>
+                    <TableHead>Rattachement</TableHead>
+                    <TableHead>Taille</TableHead>
+                    <TableHead>Ajouté le</TableHead>
+                    <TableHead className="text-right">Fichier</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {documents.map((doc) => (
+                    <TableRow
+                      key={doc.id}
+                      className="cursor-pointer"
+                      onClick={() => navigate(ADMIN_ROUTES.documentDetail(doc.id))}
+                    >
+                      <TableCell className="font-medium">
+                        {doc.title}
+                        {doc.description && (
+                          <p className="text-xs text-gray-500 font-normal mt-0.5 line-clamp-1">
+                            {doc.description}
+                          </p>
+                        )}
+                      </TableCell>
+                      <TableCell>{DOCUMENT_TYPE_LABELS[doc.documentType]}</TableCell>
+                      <TableCell className="text-sm text-gray-600">
+                        {doc.property?.title ? (
+                          <span>Bien : {doc.property.title}</span>
+                        ) : doc.tenant ? (
+                          <span>
+                            Locataire : {doc.tenant.firstName} {doc.tenant.lastName}
+                          </span>
+                        ) : doc.client ? (
+                          <span>
+                            Client : {doc.client.firstName} {doc.client.lastName}
+                          </span>
+                        ) : doc.invoice ? (
+                          <span>Facture : {doc.invoice.invoiceNumber}</span>
+                        ) : (
+                          "—"
+                        )}
+                      </TableCell>
+                      <TableCell className="text-sm text-gray-600">
+                        {formatFileSize(doc.size)}
+                      </TableCell>
+                      <TableCell className="text-sm text-gray-600">
+                        {formatDateTime(doc.createdAt)}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          // The row click opens the detail page; stopping
+                          // propagation keeps a download from also navigating.
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleDownload(doc.id);
+                          }}
+                        >
+                          Télécharger
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+
+            {totalPages > 1 && (
+              <div className="flex items-center justify-between mt-4">
+                <p className="text-sm text-gray-500">
+                  Page {data?.page ?? page} sur {totalPages}
                 </p>
-                <Button
-                  className="mt-4"
-                  onClick={() => navigate("/documents/new")}
-                >
-                  <Plus className="mr-2 h-4 w-4" /> Ajouter un document
-                </Button>
+                <div className="flex gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={page <= 1}
+                    onClick={() => setPage((p) => p - 1)}
+                  >
+                    Précédent
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={page >= totalPages}
+                    onClick={() => setPage((p) => p + 1)}
+                  >
+                    Suivant
+                  </Button>
+                </div>
               </div>
             )}
           </CardContent>

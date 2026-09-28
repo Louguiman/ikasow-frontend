@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { ADMIN_ROUTES } from "@/lib/routes";
 import DashboardLayout from "@/components/layout/DashboardLayout";
 import { useCreateAgencyMutation } from "@/store/api/agenciesApi";
 import { toast } from "sonner";
@@ -7,7 +8,6 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import { ArrowLeft, Loader2 } from "lucide-react";
 
 const AgencyNew: React.FC = () => {
@@ -23,7 +23,6 @@ const AgencyNew: React.FC = () => {
     city: "",
     postalCode: "",
     website: "",
-    description: "",
   });
 
   const handleChange = (
@@ -39,7 +38,7 @@ const AgencyNew: React.FC = () => {
     try {
       await createAgency(formData).unwrap();
       toast.success("L'agence a été créée avec succès.");
-      navigate("/agencies");
+      navigate(ADMIN_ROUTES.agencies);
     } catch (error: any) {
       toast.error(
         error?.data?.message || "Erreur lors de la création de l'agence."
@@ -53,7 +52,7 @@ const AgencyNew: React.FC = () => {
         <div className="flex items-center">
           <Button
             variant="ghost"
-            onClick={() => navigate("/agencies")}
+            onClick={() => navigate(ADMIN_ROUTES.agencies)}
             className="mr-2"
           >
             <ArrowLeft className="h-4 w-4 mr-1" /> Retour
@@ -146,22 +145,11 @@ const AgencyNew: React.FC = () => {
                 />
               </div>
 
-              <div className="space-y-2">
-                <Label htmlFor="description">Description</Label>
-                <Textarea
-                  id="description"
-                  name="description"
-                  value={formData.description}
-                  onChange={handleChange}
-                  rows={4}
-                />
-              </div>
-
               <div className="flex justify-end space-x-2 pt-4">
                 <Button
                   type="button"
                   variant="outline"
-                  onClick={() => navigate("/agencies")}
+                  onClick={() => navigate(ADMIN_ROUTES.agencies)}
                 >
                   Annuler
                 </Button>

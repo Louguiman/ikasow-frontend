@@ -36,6 +36,10 @@ export const usePermissions = () => {
     canViewInvoices: permissions.canViewInvoices(userRole),
     canManageInvoices: permissions.canManageInvoices(userRole),
     
+    // Payment Management
+    canViewPayments: permissions.canViewPayments(userRole),
+    canManagePayments: permissions.canManagePayments(userRole),
+    
     // Lead Management
     canViewLeads: permissions.canViewLeads(userRole),
     canManageLeads: permissions.canManageLeads(userRole),
@@ -45,10 +49,6 @@ export const usePermissions = () => {
     canViewServiceRequests: permissions.canViewServiceRequests(userRole),
     canManageServiceRequests: permissions.canManageServiceRequests(userRole),
     canCreateServiceRequests: permissions.canCreateServiceRequests(userRole),
-    
-    // General Access
-    canAccessDashboard: permissions.canAccessDashboard(userRole),
-    canAccessSettings: permissions.canAccessSettings(userRole),
     
     // Role Checks
     isPlatformAdmin: permissions.isPlatformAdmin(userRole),

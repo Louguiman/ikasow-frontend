@@ -15,17 +15,19 @@ import {
 } from '@/components/ui/select';
 import { toast } from 'sonner';
 import {
-  PropertyCreateInput,
-  createProperty,
-  updateProperty,
-  getPropertyStatusOptions,
-  getPropertyTypeOptions
-} from '@/lib/api/properties';
+  useCreatePropertyMutation,
+  useUpdatePropertyMutation,
+  type CreatePropertyDto,
+  type UpdatePropertyDto,
+  type Property,
+} from '@/store/api/propertiesApi';
+import { ADMIN_ROUTES } from '@/lib/routes';
+import { PROPERTY_TYPE_OPTIONS, PROPERTY_OPERATION_OPTIONS } from '@/lib/propertyOptions';
 import { Building, Save, ArrowLeft, AlertCircle } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 
 interface PropertyFormProps {
-  initialData?: PropertyCreateInput & { id?: string };
+  initialData?: Property;
   isEditing?: boolean;
 }
 
@@ -35,41 +37,70 @@ const PropertyForm: React.FC<PropertyFormProps> = ({
 }) => {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
-  const [formData, setFormData] = useState<PropertyCreateInput>({
+  const [formData, setFormData] = useState<CreatePropertyDto>({
     title: '',
     address: '',
     city: '',
-    postal_code: '',
+    postalCode: '',
     price: 0,
-    type: 'Appartement',
-    status: 'À Vendre',
-    area: 0,
+    type: 'apartment',
+    operationType: 'sale',
+    size: 0,
+    rooms: 0,
     bedrooms: 0,
     bathrooms: 0,
     description: '',
-    imageUrl: '',
-    seo_title: '',
-    seo_description: '',
-    seo_keywords: ''
+    seoTitle: '',
+    seoDescription: '',
+    seoKeywords: []
   });
 
   // Initialize form data from props if available
   useEffect(() => {
-    if (initialData) {
-      setFormData({
-        ...formData,
-        ...initialData
-      });
-    }
+    if (!initialData) return;
+    setFormData({
+      title: initialData.title ?? '',
+      address: initialData.address ?? '',
+      city: initialData.city ?? '',
+      postalCode: initialData.postalCode ?? '',
+      price: initialData.price ?? 0,
+      type: initialData.type ?? 'apartment',
+      operationType: (initialData as { operationType?: CreatePropertyDto['operationType'] })
+        .operationType ?? 'sale',
+      size: initialData.size ?? 0,
+      rooms: initialData.rooms ?? 0,
+      bedrooms: initialData.bedrooms ?? 0,
+      bathrooms: initialData.bathrooms ?? 0,
+      description: initialData.description ?? '',
+      seoTitle: initialData.seoTitle ?? '',
+      seoDescription: initialData.seoDescription ?? '',
+      seoKeywords: initialData.seoKeywords ?? []
+    });
   }, [initialData]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const { name, value } = e.target;
 
-    // Handle numeric values
-    if (name === 'price' || name === 'area') {
+    // seoKeywords is a string[] on the DTO but is edited as one comma
+    // separated line, so it is split here rather than posted as a string.
+    if (name === 'seoKeywordsText') {
+      setFormData(prev => ({
+        ...prev,
+        seoKeywords: value
+          .split(',')
+          .map((keyword) => keyword.trim())
+          .filter(Boolean)
+      }));
+      return;
+    }
+
+    if (name === 'price' || name === 'size') {
       setFormData(prev => ({ ...prev, [name]: parseFloat(value) || 0 }));
-    } else if (name === 'bedrooms' || name === 'bathrooms') {
+    } else if (
+      name === 'rooms' ||
+      name === 'bedrooms' ||
+      name === 'bathrooms'
+    ) {
       setFormData(prev => ({ ...prev, [name]: parseInt(value) || 0 }));
     } else {
       setFormData(prev => ({ ...prev, [name]: value }));
@@ -84,38 +115,70 @@ const PropertyForm: React.FC<PropertyFormProps> = ({
     e.preventDefault();
     setLoading(true);
 
+    // Send exactly the fields the DTO declares. It carries no `status`,
+    // `imageUrl` or `area`: status moves through the publish/unpublish
+    // endpoints and images through the upload endpoint, so posting them here
+    // was rejected outright by forbidNonWhitelisted.
+    const payload: CreatePropertyDto = {
+      title: formData.title,
+      description: formData.description,
+      type: formData.type,
+      operationType: formData.operationType,
+      address: formData.address,
+      city: formData.city,
+      postalCode: formData.postalCode,
+      price: formData.price,
+      size: formData.size,
+      rooms: formData.rooms,
+      bedrooms: formData.bedrooms,
+      bathrooms: formData.bathrooms,
+      seoTitle: formData.seoTitle || undefined,
+      seoDescription: formData.seoDescription || undefined,
+      seoKeywords:
+        formData.seoKeywords && formData.seoKeywords.length > 0
+          ? formData.seoKeywords
+          : undefined,
+    };
+
     try {
       if (isEditing && initialData?.id) {
-        // Update existing property
-        const result = await updateProperty(initialData.id, formData);
-        if (result) {
-          navigate(`/admin/properties/${initialData.id}`);
-        }
+        await updateProperty({ id: initialData.id, data: payload as UpdatePropertyDto }).unwrap();
+        toast.success('Le bien a été mis à jour.');
+        navigate(ADMIN_ROUTES.propertyDetail(initialData.id));
       } else {
-        // Create new property
-        const result = await createProperty(formData);
-        if (result) {
-          navigate(`/admin/properties/${result.id}`);
-        }
+        const result = await createProperty(payload).unwrap();
+        toast.success('Le bien a été créé.');
+        navigate(ADMIN_ROUTES.propertyDetail(result.id));
       }
-    } catch (error) {
-      console.error("Error submitting property form:", error);
-      toast.error("Une erreur est survenue lors de l'enregistrement du bien");
+    } catch (error: any) {
+      toast.error(
+        error?.data?.message ||
+          'Une erreur est survenue lors de l\'enregistrement du bien'
+      );
     } finally {
       setLoading(false);
     }
   };
 
-  const statusOptions = getPropertyStatusOptions();
-  const typeOptions = getPropertyTypeOptions();
+  // The DTO holds seoKeywords as string[]; the input edits it as one line.
+  const seoKeywordsText = (formData.seoKeywords ?? []).join(', ');
 
-  // Check if property is ready for publishing
-  const isReadyForPublishing = formData.title &&
-    formData.description &&
-    formData.price > 0 &&
-    formData.address &&
-    formData.city &&
-    formData.imageUrl;
+  const [createProperty] = useCreatePropertyMutation();
+  const [updateProperty] = useUpdatePropertyMutation();
+
+  const typeOptions = PROPERTY_TYPE_OPTIONS;
+
+  // The DTO requires all of these; a property missing one cannot be created,
+  // let alone published.
+  const isReadyForPublishing = Boolean(
+    formData.title &&
+      formData.description &&
+      formData.price > 0 &&
+      formData.address &&
+      formData.city &&
+      formData.postalCode &&
+      formData.size > 0
+  );
 
   return (
     <Card>
@@ -148,7 +211,6 @@ const PropertyForm: React.FC<PropertyFormProps> = ({
                   {!formData.price || formData.price <= 0 && <li>Prix (supérieur à 0)</li>}
                   {!formData.address && <li>Adresse</li>}
                   {!formData.city && <li>Ville</li>}
-                  {!formData.imageUrl && <li>Au moins une image</li>}
                 </ul>
               </AlertDescription>
             </Alert>
@@ -188,6 +250,28 @@ const PropertyForm: React.FC<PropertyFormProps> = ({
             </div>
 
             <div className="space-y-2">
+              <Label htmlFor="operationType">Type d'opération</Label>
+              <Select
+                value={formData.operationType}
+                onValueChange={(value) =>
+                  handleSelectChange('operationType', value)
+                }
+                required
+              >
+                <SelectTrigger id="operationType">
+                  <SelectValue placeholder="Type d'opération" />
+                </SelectTrigger>
+                <SelectContent>
+                  {PROPERTY_OPERATION_OPTIONS.map((option) => (
+                    <SelectItem key={option.value} value={option.value}>
+                      {option.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-2">
               <Label htmlFor="address">Adresse</Label>
               <Input
                 id="address"
@@ -212,34 +296,15 @@ const PropertyForm: React.FC<PropertyFormProps> = ({
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="postal_code">Code postal</Label>
+              <Label htmlFor="postalCode">Code postal *</Label>
               <Input
-                id="postal_code"
-                name="postal_code"
-                value={formData.postal_code || ''}
+                id="postalCode"
+                name="postalCode"
+                value={formData.postalCode}
                 onChange={handleChange}
                 placeholder="75008"
-              />
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="status">Statut</Label>
-              <Select
-                value={formData.status}
-                onValueChange={(value) => handleSelectChange('status', value)}
                 required
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Statut du bien" />
-                </SelectTrigger>
-                <SelectContent>
-                  {statusOptions.map((option) => (
-                    <SelectItem key={option.value} value={option.value}>
-                      {option.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              />
             </div>
 
             <div className="space-y-2">
@@ -256,14 +321,27 @@ const PropertyForm: React.FC<PropertyFormProps> = ({
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="area">Surface (m²)</Label>
+              <Label htmlFor="size">Surface (m²)</Label>
               <Input
-                id="area"
-                name="area"
+                id="size"
+                name="size"
                 type="number"
-                value={formData.area}
+                value={formData.size}
                 onChange={handleChange}
                 placeholder="75"
+                required
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="rooms">Pièces</Label>
+              <Input
+                id="rooms"
+                name="rooms"
+                type="number"
+                value={formData.rooms}
+                onChange={handleChange}
+                placeholder="3"
                 required
               />
             </div>
@@ -292,33 +370,6 @@ const PropertyForm: React.FC<PropertyFormProps> = ({
               />
             </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="imageUrl">URL de l'image</Label>
-              <Input
-                id="imageUrl"
-                name="imageUrl"
-                value={formData.imageUrl || ''}
-                onChange={handleChange}
-                placeholder="https://example.com/image.jpg"
-              />
-            </div>
-
-            {formData.imageUrl && (
-              <div className="space-y-2">
-                <Label>Aperçu de l'image</Label>
-                <div className="h-40 w-full overflow-hidden rounded-md border">
-                  <img
-                    src={formData.imageUrl}
-                    alt="Aperçu"
-                    className="h-full w-full object-cover"
-                    onError={(e) => {
-                      (e.target as HTMLImageElement).src = "https://via.placeholder.com/400x200?text=Image+invalide";
-                      toast.error("L'URL de l'image semble invalide");
-                    }}
-                  />
-                </div>
-              </div>
-            )}
           </div>
 
           <div className="space-y-2 col-span-full">
@@ -344,23 +395,23 @@ const PropertyForm: React.FC<PropertyFormProps> = ({
             <div className="space-y-4">
               <div className="space-y-2">
                 <div className="flex justify-between items-center">
-                  <Label htmlFor="seo_title">Titre SEO</Label>
-                  <span className={`text-xs ${(formData.seo_title?.length || 0) < 30 || (formData.seo_title?.length || 0) > 60
+                  <Label htmlFor="seoTitle">Titre SEO</Label>
+                  <span className={`text-xs ${(formData.seoTitle?.length || 0) < 30 || (formData.seoTitle?.length || 0) > 60
                       ? 'text-orange-600'
                       : 'text-green-600'
                     }`}>
-                    {formData.seo_title?.length || 0} / 60 caractères (recommandé: 30-60)
+                    {formData.seoTitle?.length || 0} / 60 caractères (recommandé: 30-60)
                   </span>
                 </div>
                 <Input
-                  id="seo_title"
-                  name="seo_title"
-                  value={formData.seo_title || ''}
+                  id="seoTitle"
+                  name="seoKeywordsText"
+                  value={formData.seoTitle || ''}
                   onChange={handleChange}
                   placeholder="Ex: Appartement 3 pièces à Paris 8ème - 75m²"
                   maxLength={60}
                 />
-                {!formData.seo_title && formData.title && formData.city && (
+                {!formData.seoTitle && formData.title && formData.city && (
                   <p className="text-xs text-gray-500">
                     Par défaut: {formData.title} - {formData.city}
                   </p>
@@ -369,24 +420,24 @@ const PropertyForm: React.FC<PropertyFormProps> = ({
 
               <div className="space-y-2">
                 <div className="flex justify-between items-center">
-                  <Label htmlFor="seo_description">Description SEO</Label>
-                  <span className={`text-xs ${(formData.seo_description?.length || 0) < 120 || (formData.seo_description?.length || 0) > 160
+                  <Label htmlFor="seoDescription">Description SEO</Label>
+                  <span className={`text-xs ${(formData.seoDescription?.length || 0) < 120 || (formData.seoDescription?.length || 0) > 160
                       ? 'text-orange-600'
                       : 'text-green-600'
                     }`}>
-                    {formData.seo_description?.length || 0} / 160 caractères (recommandé: 120-160)
+                    {formData.seoDescription?.length || 0} / 160 caractères (recommandé: 120-160)
                   </span>
                 </div>
                 <Textarea
-                  id="seo_description"
-                  name="seo_description"
-                  value={formData.seo_description || ''}
+                  id="seoDescription"
+                  name="seoDescription"
+                  value={formData.seoDescription || ''}
                   onChange={handleChange}
                   placeholder="Ex: Découvrez ce magnifique appartement de 75m² avec 3 pièces, situé dans le 8ème arrondissement de Paris. Idéal pour une famille."
                   rows={3}
                   maxLength={160}
                 />
-                {!formData.seo_description && formData.description && (
+                {!formData.seoDescription && formData.description && (
                   <p className="text-xs text-gray-500">
                     Par défaut: {formData.description.substring(0, 150)}...
                   </p>
@@ -394,11 +445,11 @@ const PropertyForm: React.FC<PropertyFormProps> = ({
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="seo_keywords">Mots-clés SEO</Label>
+                <Label htmlFor="seoKeywords">Mots-clés SEO</Label>
                 <Input
-                  id="seo_keywords"
-                  name="seo_keywords"
-                  value={formData.seo_keywords || ''}
+                  id="seoKeywords"
+                  name="seoKeywordsText"
+                  value={seoKeywordsText}
                   onChange={handleChange}
                   placeholder="Ex: appartement paris, 3 pièces, 8ème arrondissement"
                 />

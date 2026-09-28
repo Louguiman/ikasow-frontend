@@ -1,7 +1,11 @@
 import { createApi, fetchBaseQuery } from '@reduxjs/toolkit/query/react';
+import { resolvePublicAgencyIdentifier } from '../../lib/publicAgency';
 
 // Get API base URL from environment or use default
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000';
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000/api';
+
+// Resolved once at module load: it cannot change without a reload anyway.
+const AGENCY_IDENTIFIER = resolvePublicAgencyIdentifier();
 
 // Define types for API responses
 export interface PublicProperty {
@@ -21,12 +25,19 @@ export interface PublicProperty {
   publishedAt: string;
 }
 
+/**
+ * Mirrors the backend `PropertyImageDto`. `altText` has no column yet, so it is
+ * optional and the public UI falls back to the property title — declaring it required
+ * would have hidden that.
+ */
 export interface PropertyImage {
   id: string;
   url: string;
   thumbnailUrl?: string;
   mediumUrl?: string;
   largeUrl?: string;
+  filename?: string;
+  order?: number;
   altText?: string;
   isPrimary: boolean;
 }
@@ -105,13 +116,11 @@ export interface LeadResponse {
 export const publicApi = createApi({
   reducerPath: 'publicApi',
   baseQuery: fetchBaseQuery({
-    baseUrl: `${API_BASE_URL}/public`,
-    prepareHeaders: (headers) => {
-      // Add host header for multi-tenancy (subdomain-based agency isolation)
-      // In production, this would be automatically set by the browser
-      headers.set('host', window.location.host);
-      return headers;
-    },
+    // The tenant is part of the path, not a header: the API resolves the agency from
+    // `public/:agencyIdentifier` and 404s an identifier it cannot resolve. Setting the
+    // baseUrl here means every endpoint below inherits it, so no individual query can
+    // forget it the way the old `host` header did.
+    baseUrl: `${API_BASE_URL}/public/${AGENCY_IDENTIFIER}`,
   }),
   tagTypes: ['Properties', 'Property', 'Agency', 'Agents'],
   endpoints: (builder) => ({

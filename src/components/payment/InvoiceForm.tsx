@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { ADMIN_ROUTES } from '@/lib/routes';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -34,7 +35,7 @@ import {
   useCreateInvoiceMutation, 
   useUpdateInvoiceMutation,
   type Invoice,
-  type InvoiceItem 
+  type InvoiceItemInput,
 } from '@/store/api/invoicesApi';
 
 // Invoice form validation schema
@@ -42,6 +43,7 @@ const invoiceItemSchema = z.object({
   description: z.string().min(1, { message: "La description est requise" }),
   quantity: z.number().min(1, { message: "La quantité doit être au moins 1" }),
   unitPrice: z.number().min(0, { message: "Le prix unitaire doit être positif" }),
+  /** Local-only: recomputed server-side as quantity * unitPrice. */
   total: z.number(),
 });
 
@@ -57,6 +59,14 @@ const invoiceSchema = z.object({
 });
 
 type InvoiceFormValues = z.infer<typeof invoiceSchema>;
+
+/** Strips the locally-computed line total, which the API does not accept. */
+const toItemPayload = (items: InvoiceFormValues['items']): InvoiceItemInput[] =>
+  items.map(({ description, quantity, unitPrice }) => ({
+    description,
+    quantity,
+    unitPrice,
+  }));
 
 interface InvoiceFormProps {
   initialData?: Invoice;
@@ -148,16 +158,11 @@ const InvoiceForm: React.FC<InvoiceFormProps> = ({
             status: values.status,
             tax: values.tax,
             notes: values.notes,
-            items: values.items.map(item => ({
-              description: item.description,
-              quantity: item.quantity,
-              unitPrice: item.unitPrice,
-              total: item.total,
-            })),
+            items: toItemPayload(values.items),
           }
         }).unwrap();
         toast.success("Facture mise à jour avec succès");
-        navigate(`/billing/${initialData.id}`);
+        navigate(ADMIN_ROUTES.billingDetail(initialData.id));
       } else {
         // Create new invoice
         const result = await createInvoice({
@@ -168,17 +173,12 @@ const InvoiceForm: React.FC<InvoiceFormProps> = ({
           status: values.status,
           tax: values.tax,
           notes: values.notes,
-          items: values.items.map(item => ({
-            description: item.description,
-            quantity: item.quantity,
-            unitPrice: item.unitPrice,
-            total: item.total,
-          })),
-          subtotal: 0, // Will be calculated by backend
-          total: 0, // Will be calculated by backend
+          // No subtotal/total: InvoicesService.calculateTotals derives both
+          // from the items, and CreateInvoiceDto does not accept them.
+          items: toItemPayload(values.items),
         }).unwrap();
         toast.success("Facture créée avec succès");
-        navigate(`/billing/${result.id}`);
+        navigate(ADMIN_ROUTES.billingDetail(result.id));
       }
     } catch (error: any) {
       console.error("Error submitting invoice form:", error);
@@ -209,7 +209,7 @@ const InvoiceForm: React.FC<InvoiceFormProps> = ({
               <Button 
                 type="button" 
                 variant="ghost" 
-                onClick={() => navigate('/billing')}
+                onClick={() => navigate(ADMIN_ROUTES.billing)}
                 className="mr-2"
               >
                 <ArrowLeft className="h-4 w-4 mr-2" />
@@ -533,7 +533,7 @@ const InvoiceForm: React.FC<InvoiceFormProps> = ({
               <Button 
                 type="button" 
                 variant="outline" 
-                onClick={() => navigate('/billing')}
+                onClick={() => navigate(ADMIN_ROUTES.billing)}
               >
                 Annuler
               </Button>

@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { ADMIN_ROUTES } from "@/lib/routes";
 import DashboardLayout from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import {
@@ -138,13 +139,9 @@ const Billing = () => {
             Facturation & Paiements
           </h1>
           <PermissionGate
-            allowedRoles={[
-              UserRole.PLATFORM_ADMIN,
-              UserRole.ADMIN,
-              UserRole.ACCOUNTANT,
-            ]}
+            route="POST /invoices"
           >
-            <Button onClick={() => navigate("/billing/new")}>
+            <Button onClick={() => navigate(ADMIN_ROUTES.billingNew)}>
               <Plus className="mr-2 h-4 w-4" /> Nouveau Paiement
             </Button>
           </PermissionGate>
@@ -231,7 +228,7 @@ const Billing = () => {
                       <TableRow
                         key={invoice.id}
                         className="cursor-pointer hover:bg-gray-50"
-                        onClick={() => navigate(`/billing/${invoice.id}`)}
+                        onClick={() => navigate(ADMIN_ROUTES.billingDetail(invoice.id))}
                       >
                         <TableCell className="font-medium">
                           {invoice.invoiceNumber}
@@ -268,7 +265,7 @@ const Billing = () => {
                               size="sm"
                               onClick={(e) => {
                                 e.stopPropagation();
-                                navigate(`/billing/${invoice.id}`);
+                                navigate(ADMIN_ROUTES.billingDetail(invoice.id));
                               }}
                             >
                               <FileText className="h-4 w-4 mr-2" />
@@ -280,7 +277,7 @@ const Billing = () => {
                               size="sm"
                               onClick={(e) => {
                                 e.stopPropagation();
-                                navigate(`/billing/${invoice.id}`);
+                                navigate(ADMIN_ROUTES.billingDetail(invoice.id));
                               }}
                             >
                               <FileText className="h-4 w-4 mr-2" />
@@ -307,15 +304,11 @@ const Billing = () => {
                     : "Aucun paiement ne correspond à vos critères de recherche."}
                 </p>
                 <PermissionGate
-                  allowedRoles={[
-                    UserRole.PLATFORM_ADMIN,
-                    UserRole.ADMIN,
-                    UserRole.ACCOUNTANT,
-                  ]}
+                  route="POST /invoices"
                 >
                   <Button
                     className="mt-4"
-                    onClick={() => navigate("/billing/new")}
+                    onClick={() => navigate(ADMIN_ROUTES.billingNew)}
                   >
                     <Plus className="mr-2 h-4 w-4" /> Enregistrer un paiement
                   </Button>

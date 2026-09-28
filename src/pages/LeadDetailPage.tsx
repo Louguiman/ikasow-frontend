@@ -1,5 +1,6 @@
 import React from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
+import { ADMIN_ROUTES } from '@/lib/routes';
 import DashboardLayout from '@/components/layout/DashboardLayout';
 import LeadDetail from '@/components/leads/LeadDetail';
 import { Button } from '@/components/ui/button';
@@ -34,7 +35,7 @@ const LeadDetailPage: React.FC = () => {
       });
 
       // Navigate to the client detail page
-      navigate(`/clients/${result.clientId}`);
+      navigate(ADMIN_ROUTES.clientDetail(result.clientId));
     } catch (error) {
       toast({
         title: 'Erreur',
@@ -73,7 +74,7 @@ const LeadDetailPage: React.FC = () => {
           <div className="flex items-center space-x-2">
             <Button
               variant="ghost"
-              onClick={() => navigate('/leads')}
+              onClick={() => navigate(ADMIN_ROUTES.leads)}
               className="mr-2"
             >
               <ArrowLeft className="h-4 w-4 mr-1" /> Retour

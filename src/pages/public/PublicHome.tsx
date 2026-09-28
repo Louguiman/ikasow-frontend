@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Helmet } from "react-helmet-async";
 import { useNavigate } from "react-router-dom";
+import { PUBLIC_ROUTES } from "@/lib/routes";
 import {
   Search,
   MapPin,
@@ -111,7 +112,7 @@ const PublicHome = () => {
     if (searchQuery.trim()) {
       navigate(`/properties?search=${encodeURIComponent(searchQuery.trim())}`);
     } else {
-      navigate("/properties");
+      navigate(PUBLIC_ROUTES.properties);
     }
   };
 
@@ -236,7 +237,7 @@ const PublicHome = () => {
             </div>
             <Button
               variant="ghost"
-              onClick={() => navigate("/properties")}
+              onClick={() => navigate(PUBLIC_ROUTES.properties)}
               className="text-ikasow-blue font-bold gap-2 group"
             >
               Voir toutes les villes <ArrowRight className="h-4 w-4 group-hover:translate-x-1 transition-transform" />
@@ -409,7 +410,7 @@ const PublicHome = () => {
               <div className="flex flex-col sm:flex-row gap-4">
                 <Button
                   size="lg"
-                  onClick={() => navigate("/properties")}
+                  onClick={() => navigate(PUBLIC_ROUTES.properties)}
                   className="bg-ikasow-blue text-white px-8 h-14 rounded-2xl font-bold transition-all hover:bg-ikasow-navy hover:shadow-xl hover:-translate-y-1"
                 >
                   Découvrir les biens <ArrowRight className="ml-2 h-5 w-5" />
@@ -417,7 +418,7 @@ const PublicHome = () => {
                 <Button
                   size="lg"
                   variant="outline"
-                  onClick={() => navigate("/contact")}
+                  onClick={() => navigate(PUBLIC_ROUTES.contact)}
                   className="border-ikasow-blue text-ikasow-blue px-8 h-14 rounded-2xl font-bold hover:bg-ikasow-blue/5"
                 >
                   Contactez-nous

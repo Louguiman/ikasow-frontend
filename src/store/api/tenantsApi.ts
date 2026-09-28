@@ -1,8 +1,33 @@
 import { createApi } from '@reduxjs/toolkit/query/react';
 import { createEndpointBaseQuery } from './baseQuery';
 import type { BaseQueryFn, FetchArgs, FetchBaseQueryError } from '@reduxjs/toolkit/query/react';
+import type { PaginatedResponse } from './types';
 
 // Define types for API requests/responses
+/** Mirrors `TenantStatus` in the backend's tenant.entity.ts. */
+export type TenantStatus = 'active' | 'pending' | 'inactive' | 'terminated';
+
+/** Mirrors `PaymentFrequency` in the backend's tenant.entity.ts. */
+export type PaymentFrequency = 'monthly' | 'quarterly' | 'yearly';
+
+/**
+ * Mirrors the `Tenant` entity (src/tenants/entities/tenant.entity.ts).
+ *
+ * There is no `rentAmount` and no `notes` column: the frequency is
+ * `paymentFrequency`. The old type declared both `rentAmount` and `notes`, so the
+ * list rendered an empty rent and the detail page showed a field the API never
+ * returns.
+ *
+ * **No lease fields.** `leaseStartDate`, `leaseEndDate`, `monthlyRent` and
+ * `depositAmount` were removed by `1764366900000-AddLeasesAndDropTenantLeaseColumns`
+ * and now live in `leases` — a tenant has one row, so a renewal used to overwrite
+ * the contract it replaced. Read them through `useGetTenantCurrentLeaseQuery` /
+ * `useGetTenantLeasesQuery` in `leasesApi`, and send them through `leasesApi`'s
+ * mutations: the tenant DTOs reject them with a 400 now.
+ *
+ * `paymentFrequency` stayed on the tenant: it describes how the tenant is billed,
+ * which the invoice flow reads without a lease lookup.
+ */
 export interface Tenant {
   id: string;
   agencyId: string;
@@ -11,12 +36,9 @@ export interface Tenant {
   lastName: string;
   email: string;
   phone?: string;
-  leaseStartDate?: string;
-  leaseEndDate?: string;
-  rentAmount?: number;
-  depositAmount?: number;
-  status: string;
-  notes?: string;
+  /** How the tenant is billed. Contract terms are on `leases`, not here. */
+  paymentFrequency?: PaymentFrequency;
+  status: TenantStatus;
   createdAt: string;
   updatedAt: string;
   property?: {
@@ -25,19 +47,26 @@ export interface Tenant {
   };
 }
 
+/**
+ * Mirrors `CreateTenantDto` (src/tenants/dto/create-tenant.dto.ts).
+ *
+ * `agencyId` is set by the backend from the request context, so it is not sent.
+ * `monthlyRent` was `rentAmount` here and `paymentFrequency` was missing
+ * entirely; both meant the form could not satisfy the DTO, and the unknown key
+ * was rejected outright by forbidNonWhitelisted.
+ *
+ * The four contract fields are gone from this DTO along with their columns. A
+ * tenant is created first and its lease after, which is why this type has no
+ * lease keys at all: `forbidNonWhitelisted` answers 400 for one.
+ */
 export interface CreateTenantDto {
-  agencyId?: string; // Set by backend from user context
-  propertyId?: string;
+  propertyId: string;
   firstName: string;
   lastName: string;
   email: string;
-  phone?: string;
-  leaseStartDate?: string;
-  leaseEndDate?: string;
-  rentAmount?: number;
-  depositAmount?: number;
-  status?: string;
-  notes?: string;
+  phone: string;
+  paymentFrequency: PaymentFrequency;
+  status?: TenantStatus;
 }
 
 export interface UpdateTenantDto extends Partial<CreateTenantDto> { }
@@ -45,17 +74,9 @@ export interface UpdateTenantDto extends Partial<CreateTenantDto> { }
 export interface TenantFilters {
   page?: number;
   limit?: number;
-  status?: string;
+  status?: TenantStatus;
   search?: string;
   propertyId?: string;
-}
-
-export interface PaginatedResponse<T> {
-  data: T[];
-  total: number;
-  page: number;
-  limit: number;
-  totalPages: number;
 }
 
 export interface Payment {

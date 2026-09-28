@@ -1,5 +1,6 @@
 import React from "react";
 import { useParams, useNavigate } from "react-router-dom";
+import { ADMIN_ROUTES } from "@/lib/routes";
 import DashboardLayout from "@/components/layout/DashboardLayout";
 import InvoiceForm from "@/components/payment/InvoiceForm";
 import { Loader2, AlertCircle, ArrowLeft } from "lucide-react";
@@ -78,13 +79,13 @@ const BillingEdit: React.FC = () => {
                 <div className="flex gap-2 mt-6">
                   <Button
                     variant="outline"
-                    onClick={() => navigate('/billing')}
+                    onClick={() => navigate(ADMIN_ROUTES.billing)}
                   >
                     <ArrowLeft className="mr-2 h-4 w-4" />
                     Retour à la liste
                   </Button>
                   <Button
-                    onClick={() => navigate(`/billing/${id}`)}
+                    onClick={() => navigate(ADMIN_ROUTES.billingDetail(id))}
                   >
                     Voir les détails
                   </Button>

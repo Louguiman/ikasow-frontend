@@ -1,9 +1,9 @@
 import React from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { ADMIN_ROUTES, AUTH_ROUTE } from "@/lib/routes";
 import { Button } from "@/components/ui/button";
 import { Bell, Search, Settings, LogOut, User, CreditCard } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
-import { signOut } from "@/lib/auth";
 import { UserRole } from "@/lib/permissions";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
@@ -18,12 +18,12 @@ import {
 import NotificationBell from "./NotificationBell";
 
 const Header: React.FC = () => {
-  const { user, userType } = useAuth();
+  const { user, userType, logout } = useAuth();
   const navigate = useNavigate();
 
-  const handleSignOut = async () => {
-    await signOut();
-    navigate("/auth");
+  const handleSignOut = () => {
+    logout();
+    navigate(AUTH_ROUTE);
   };
 
   const getInitials = (name?: string | null) => {
@@ -41,7 +41,7 @@ const Header: React.FC = () => {
   return (
     <header className="bg-white shadow-sm h-16 flex items-center justify-between px-6 border-b">
       <div className="flex items-center">
-        <Link to="/dashboard" className="text-2xl font-bold text-ikasow-blue hover:opacity-80 transition-opacity">
+        <Link to="/admin/dashboard" className="text-2xl font-bold text-ikasow-blue hover:opacity-80 transition-opacity">
           IKASOW
         </Link>
       </div>
@@ -90,17 +90,19 @@ const Header: React.FC = () => {
                 )}
               </DropdownMenuLabel>
               <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={() => navigate("/profile")}>
+              <DropdownMenuItem onClick={() => navigate(ADMIN_ROUTES.profile)}>
                 <User className="mr-2 h-4 w-4" />
                 <span>Mon Profil</span>
               </DropdownMenuItem>
               {(isAdmin || isAgent) && (
-                <DropdownMenuItem onClick={() => navigate("/subscription")}>
+                <DropdownMenuItem
+                  onClick={() => navigate(ADMIN_ROUTES.subscription)}
+                >
                   <CreditCard className="mr-2 h-4 w-4" />
                   <span>Abonnement</span>
                 </DropdownMenuItem>
               )}
-              <DropdownMenuItem onClick={() => navigate("/settings")}>
+              <DropdownMenuItem onClick={() => navigate(ADMIN_ROUTES.settings)}>
                 <Settings className="mr-2 h-4 w-4" />
                 <span>Paramètres</span>
               </DropdownMenuItem>
@@ -112,7 +114,7 @@ const Header: React.FC = () => {
             </DropdownMenuContent>
           </DropdownMenu>
         ) : (
-          <Button variant="ghost" size="icon" onClick={() => navigate("/auth")}>
+          <Button variant="ghost" size="icon" onClick={() => navigate(AUTH_ROUTE)}>
             <User className="h-5 w-5" />
           </Button>
         )}

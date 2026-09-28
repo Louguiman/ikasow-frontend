@@ -8,10 +8,8 @@ import { Provider as ReduxProvider } from "react-redux";
 import { store } from "@/store/store";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import ProtectedRoute from "@/components/auth/ProtectedRoute";
-import Index from "./pages/Index";
 import Auth from "./pages/Auth";
 import Dashboard from "./pages/Dashboard";
-import Home from "./pages/Home";
 import Properties from "./pages/Properties";
 import PropertyDetail from "./pages/PropertyDetail";
 import PropertyNew from "./pages/PropertyNew";
@@ -21,6 +19,9 @@ import ClientDetail from "./pages/ClientDetail";
 import ClientNew from "./pages/ClientNew";
 import ClientEdit from "./pages/ClientEdit";
 import Leases from "./pages/Leases";
+import LeaseNew from "./pages/LeaseNew";
+import LeaseEdit from "./pages/LeaseEdit";
+import LeaseDetail from "./pages/LeaseDetail";
 import Maintenance from "./pages/Maintenance";
 import MaintenanceDetailPage from "./pages/MaintenanceDetailPage";
 import MaintenanceNew from "./pages/MaintenanceNew";
@@ -29,11 +30,19 @@ import Billing from "./pages/Billing";
 import BillingDetail from "./pages/BillingDetail";
 import BillingNew from "./pages/BillingNew";
 import BillingEdit from "./pages/BillingEdit";
+import Payments from "./pages/Payments";
+import PaymentsNew from "./pages/PaymentsNew";
+import PaymentsDetail from "./pages/PaymentsDetail";
+import PaymentsEdit from "./pages/PaymentsEdit";
 import Documents from "./pages/Documents";
 import DocumentNew from "./pages/DocumentNew";
 import DocumentEdit from "./pages/DocumentEdit";
+import DocumentDetail from "./pages/DocumentDetail";
 import Calendar from "./pages/Calendar";
 import Subscription from "./pages/Subscription";
+import Profile from "./pages/Profile";
+import Settings from "./pages/Settings";
+import Agents from "./pages/Agents";
 import NotFound from "./pages/NotFound";
 import Leads from "./pages/Leads";
 import LeadDetailPage from "./pages/LeadDetailPage";
@@ -108,6 +117,13 @@ const App = () => (
               <Route path="/admin/tenants/:id" element={<ProtectedRoute><TenantDetail /></ProtectedRoute>} />
               <Route path="/admin/tenants/edit/:id" element={<ProtectedRoute><TenantEdit /></ProtectedRoute>} />
               <Route path="/admin/leases" element={<ProtectedRoute><Leases /></ProtectedRoute>} />
+              {/* `new` and `:id` overlap on 4 segments; React Router v6 ranks
+                  the static segment above the dynamic one, so `new` wins
+                  whatever the order. `edit/:id` is 5 segments and cannot match
+                  `:id` at all. */}
+              <Route path="/admin/leases/new" element={<ProtectedRoute><LeaseNew /></ProtectedRoute>} />
+              <Route path="/admin/leases/:id" element={<ProtectedRoute><LeaseDetail /></ProtectedRoute>} />
+              <Route path="/admin/leases/edit/:id" element={<ProtectedRoute><LeaseEdit /></ProtectedRoute>} />
               <Route path="/admin/maintenance" element={<ProtectedRoute><Maintenance /></ProtectedRoute>} />
               <Route path="/admin/maintenance/new" element={<ProtectedRoute><MaintenanceNew /></ProtectedRoute>} />
               <Route path="/admin/maintenance/:id" element={<ProtectedRoute><MaintenanceDetailPage /></ProtectedRoute>} />
@@ -116,11 +132,19 @@ const App = () => (
               <Route path="/admin/billing/new" element={<ProtectedRoute><BillingNew /></ProtectedRoute>} />
               <Route path="/admin/billing/:id" element={<ProtectedRoute><BillingDetail /></ProtectedRoute>} />
               <Route path="/admin/billing/edit/:id" element={<ProtectedRoute><BillingEdit /></ProtectedRoute>} />
+              <Route path="/admin/payments" element={<ProtectedRoute><Payments /></ProtectedRoute>} />
+              <Route path="/admin/payments/new" element={<ProtectedRoute><PaymentsNew /></ProtectedRoute>} />
+              <Route path="/admin/payments/:id" element={<ProtectedRoute><PaymentsDetail /></ProtectedRoute>} />
+              <Route path="/admin/payments/edit/:id" element={<ProtectedRoute><PaymentsEdit /></ProtectedRoute>} />
               <Route path="/admin/documents" element={<ProtectedRoute><Documents /></ProtectedRoute>} />
               <Route path="/admin/documents/new" element={<ProtectedRoute><DocumentNew /></ProtectedRoute>} />
               <Route path="/admin/documents/edit/:id" element={<ProtectedRoute><DocumentEdit /></ProtectedRoute>} />
+              <Route path="/admin/documents/:id" element={<ProtectedRoute><DocumentDetail /></ProtectedRoute>} />
               <Route path="/admin/calendar" element={<ProtectedRoute><Calendar /></ProtectedRoute>} />
               <Route path="/admin/subscription" element={<ProtectedRoute><Subscription /></ProtectedRoute>} />
+              <Route path="/admin/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
+              <Route path="/admin/settings" element={<ProtectedRoute><Settings /></ProtectedRoute>} />
+              <Route path="/admin/agents" element={<ProtectedRoute><Agents /></ProtectedRoute>} />
               {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
               <Route path="*" element={<NotFound />} />
             </Routes>

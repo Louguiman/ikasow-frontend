@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { ADMIN_ROUTES } from '@/lib/routes';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -19,6 +20,7 @@ import { useGetTenantsQuery } from '@/store/api/tenantsApi';
 import {
   useCreateServiceRequestMutation,
   useUpdateServiceRequestMutation,
+  CreateServiceRequestDto,
   ServiceRequestStatus,
   ServiceRequestPriority
 } from '@/store/api/serviceRequestsApi';
@@ -45,7 +47,13 @@ const maintenanceSchema = z.object({
   status: z.nativeEnum(ServiceRequestStatus),
 });
 
-type MaintenanceFormValues = z.infer<typeof maintenanceSchema>;
+/**
+ * The DTO, not `z.infer`. `zodResolver` widens the react-hook-form generic to
+ * an all-optional shape, so deriving the type from zod made every field
+ * optional and the create mutation rejected the argument. The zod schema above
+ * still does the runtime validation; this only fixes the compile-time type.
+ */
+type MaintenanceFormValues = CreateServiceRequestDto;
 
 interface MaintenanceRequestFormProps {
   initialData?: any;
@@ -118,11 +126,11 @@ const MaintenanceRequestForm: React.FC<MaintenanceRequestFormProps> = ({
       if (isEditing && initialData?.id) {
         await updateRequest({ id: initialData.id, data: values }).unwrap();
         toast.success("Demande de maintenance mise à jour avec succès");
-        navigate(`/maintenance/${initialData.id}`);
+        navigate(ADMIN_ROUTES.maintenanceDetail(initialData.id));
       } else {
         const result = await createRequest(values).unwrap();
         toast.success("Demande de maintenance créée avec succès");
-        navigate(`/maintenance/${result.id}`);
+        navigate(ADMIN_ROUTES.maintenanceDetail(result.id));
       }
     } catch (error: any) {
       console.error("Error submitting maintenance form:", error);
@@ -139,7 +147,7 @@ const MaintenanceRequestForm: React.FC<MaintenanceRequestFormProps> = ({
               <Button
                 type="button"
                 variant="ghost"
-                onClick={() => navigate('/maintenance')}
+                onClick={() => navigate(ADMIN_ROUTES.maintenance)}
                 className="mr-2"
               >
                 <ArrowLeft className="h-4 w-4 mr-2" />
@@ -302,7 +310,7 @@ const MaintenanceRequestForm: React.FC<MaintenanceRequestFormProps> = ({
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => navigate('/maintenance')}
+                onClick={() => navigate(ADMIN_ROUTES.maintenance)}
                 disabled={loading}
               >
                 Annuler

@@ -1,6 +1,7 @@
 
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { ADMIN_ROUTES } from '@/lib/routes';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import {
@@ -124,7 +125,7 @@ const MaintenanceRequestList: React.FC<MaintenanceRequestListProps> = ({
             <h2 className="text-xl font-bold text-gray-900 dark:text-white">Demandes de maintenance</h2>
             <p className="text-sm text-gray-500">{requests.length} demandes au total</p>
           </div>
-          <Button onClick={() => navigate('/maintenance/new')} className="bg-ikasow-blue hover:bg-ikasow-blue/90">
+          <Button onClick={() => navigate(ADMIN_ROUTES.maintenanceNew)} className="bg-ikasow-blue hover:bg-ikasow-blue/90">
             <Plus className="h-4 w-4 mr-2" />
             Nouvelle demande
           </Button>
@@ -216,7 +217,7 @@ const MaintenanceRequestList: React.FC<MaintenanceRequestListProps> = ({
                   <TableRow
                     key={request.id}
                     className="cursor-pointer hover:bg-ikasow-blue/5 transition-colors"
-                    onClick={() => navigate(`/maintenance/${request.id}`)}
+                    onClick={() => navigate(ADMIN_ROUTES.maintenanceDetail(request.id))}
                   >
                     <TableCell className="font-medium text-gray-900 dark:text-gray-100">
                       {request.title}

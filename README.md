@@ -1,142 +1,78 @@
-# 🏠 Ikasow Property Portal
+# Ikasow — Property Portal (frontend)
 
-A modern, responsive property management platform built with React, TypeScript, and Vite. This application provides a comprehensive solution for property listings, management, and real estate operations.
+React 18 + TypeScript + Vite, Tailwind 3, shadcn/ui and Redux Toolkit (RTK Query for all
+API access). The public property portal and the admin back-office.
 
-## ✨ Features
+The backend is a separate git repo: `ikasow-backend` (NestJS + TypeORM + PostgreSQL +
+Redis). This README only covers the frontend.
 
-- 🔐 User Authentication & Authorization
-- 🏢 Property Listings with Advanced Filtering
-- 📱 Responsive Design for All Devices
-- 📊 Interactive Dashboards
-- 🔄 Real-time Updates
-- 📝 Property Management Tools
-- 📱 Mobile-First Approach
+## Prerequisites
 
-## 🚀 Tech Stack
+- Node.js 18+
+- npm (the repo's lockfiles: `package-lock.json`, plus a `bun.lockb` and `pnpm-lock.yaml`
+  that should not be regenerated — use npm)
+- Docker (optional, see below)
 
-### Frontend
-- ⚡ [Vite](https://vitejs.dev/) - Next Generation Frontend Tooling
-- ⚛️ [React 18](https://reactjs.org/) - A JavaScript library for building user interfaces
-- 💅 [Tailwind CSS](https://tailwindcss.com/) - A utility-first CSS framework
-- 🎨 [shadcn/ui](https://ui.shadcn.com/) - Beautifully designed components
-- 📊 [Recharts](https://recharts.org/) - Chart library built on React components
-- 🔄 [TanStack Query](https://tanstack.com/query/latest) - Data synchronization
-- 📝 [React Hook Form](https://react-hook-form.com/) - Form validation
-- 📅 [date-fns](https://date-fns.org/) - Date utility library
-
-### Backend
-- 🐘 [PostgreSQL](https://www.postgresql.org/) - Primary database
-- 🔄 [Supabase](https://supabase.com/) - Backend as a Service
-- 🔄 [Redis](https://redis.io/) - Caching & real-time features
-- 🚀 [Node.js](https://nodejs.org/) - JavaScript runtime
-
-### DevOps
-- 🐳 [Docker](https://www.docker.com/) - Containerization
-- 🚢 [Docker Compose](https://docs.docker.com/compose/) - Multi-container orchestration
-- 🔄 [Nginx](https://www.nginx.com/) - Reverse proxy & load balancing
-- 🔒 [Let's Encrypt](https://letsencrypt.org/) - SSL/TLS certificates
-
-## 🛠️ Prerequisites
-
-- [Node.js](https://nodejs.org/) (v18 or later)
-- [pnpm](https://pnpm.io/) (v8 or later)
-- [Docker](https://www.docker.com/) (v20 or later) & [Docker Compose](https://docs.docker.com/compose/install/)
-- [Git](https://git-scm.com/)
-
-## 🚀 Getting Started
-
-### Development
-
-1. **Clone the repository**
-   ```bash
-   git clone https://github.com/your-username/ikasow-property-portal.git
-   cd ikasow-property-portal
-   ```
-
-2. **Install dependencies**
-   ```bash
-   pnpm install
-   ```
-
-3. **Set up environment variables**
-   ```bash
-   cp .env.example .env.local
-   # Update the environment variables in .env.local
-   ```
-
-4. **Start the development server**
-   ```bash
-   pnpm dev
-   ```
-   The application will be available at `http://localhost:5173`
-
-### Production Deployment
-
-1. **Build the application**
-   ```bash
-   pnpm build
-   ```
-
-2. **Start the production server**
-   ```bash
-   pnpm preview
-   ```
-   The production build will be available at `http://localhost:4173`
-
-## 🐳 Docker Deployment
-
-### Development
+## Setup
 
 ```bash
-docker-compose -f docker-compose.dev.yml up --build
+npm install
+cp .env.example .env   # set VITE_API_BASE_URL, VITE_PUBLIC_AGENCY_IDENTIFIER
+npm run dev
 ```
 
-### Production
+The dev server runs on **port 8080** (see `vite.config.ts`). There is **no dev proxy**:
+the browser calls the API directly at `VITE_API_BASE_URL` (`.env.example`:
+`http://localhost:3000/api` — the backend global prefix is `api`, so a value without
+`/api` breaks every request).
 
-1. **Build and start the containers**
-   ```bash
-   docker-compose -f docker-compose.prod.yml up --build -d
-   ```
+`VITE_PUBLIC_AGENCY_IDENTIFIER` selects which agency's public portal the build serves.
+Leave unset to derive it from the hostname's first label (`immomali.example.com` →
+`immomali`); on localhost that falls back to `demo`. The tenant is resolved from the URL
+path by the backend, never from a header.
 
-2. **View the logs**
-   ```bash
-   docker-compose -f docker-compose.prod.yml logs -f
-   ```
+## Scripts
 
-The application will be available at:
-- Landing Page: `https://ikasow.com`
-- Main Application: `https://app.ikasow.com`
-- API: `https://api.ikasow.com`
-- PGAdmin: `https://pgadmin.ikasow.com`
+| Task            | Command                  |
+| --------------- | ------------------------ |
+| dev server      | `npm run dev`            |
+| build           | `npm run build` (vite only, no typecheck) |
+| typecheck       | `npm run typecheck` (`tsc -b --noEmit`) |
+| tests           | `npm test` (vitest, node env) |
+| lint            | `npm run lint` (`eslint .`) |
+| preview         | `npm run preview`        |
 
-## 📂 Project Structure
+## Data layer
+
+One data layer: **RTK Query**, one slice per resource in `src/store/api/*.ts`, each
+registered in both the `reducer` map and the `middleware` concat list in `src/store/store.ts`.
+Do not add a second data path. Auth is localStorage-only (`access_token` + `user`); the
+wire field is `access_token` (snake_case) on both login and register; there is no token
+refresh (a 401 clears storage and redirects, in `src/lib/baseQuery.ts`).
+
+## Layout
 
 ```
 src/
-├── components/     # Reusable UI components
-├── contexts/      # React context providers
-├── hooks/         # Custom React hooks
-├── lib/           # Utility functions and configurations
-├── pages/         # Application pages
-├── styles/        # Global styles and Tailwind configuration
-└── types/         # TypeScript type definitions
+├── store/          # RTK Query slices + store wiring
+├── contexts/       # AuthContext (the only auth provider)
+├── pages/          # admin/* and public routes
+├── lib/            # routes, permissions, documentFile helpers, publicAgency
+├── hooks/          # useDebounce etc.
+├── components/     # UI primitives (shadcn/ui) and shared views
 ```
 
-## 🤝 Contributing
+## Docker
 
-1. Fork the project
-2. Create your feature branch (`git checkout -b feature/AmazingFeature`)
-3. Commit your changes (`git commit -m 'Add some AmazingFeature'`)
-4. Push to the branch (`git push origin feature/AmazingFeature`)
-5. Open a Pull Request
+In Docker the frontend runs inside nginx, which proxies `/api/` to the backend container
+(`backend:3000`). The Dockerfiles use `npm`.
 
-## 📄 License
+## Testing notes
 
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
-
-## 🙏 Acknowledgments
-
-- [shadcn/ui](https://ui.shadcn.com/) for the beautiful components
-- [Vite](https://vitejs.dev/) for the amazing development experience
-- [Tailwind CSS](https://tailwindcss.com/) for the utility-first CSS
-- [Supabase](https://supabase.com/) for the amazing backend services
+- `npm run typecheck` and `npm test` both run in a Node environment (no jsdom/RTL wired
+  up yet). Vitest injects `.env`, so anything reading `import.meta.env` must read it with
+  an `in` check rather than a destructuring default.
+- The RBAC contract test (`src/lib/permissions.contract.test.ts`) parses the backend
+  controllers: run it with the `ikasow-backend` checkout on disk or it is a no-op.
+- `src/lib/routes.test.ts` reads `App.tsx` and fails if a registered route is missing
+  from the route tables or vice versa.

@@ -1,8 +1,20 @@
 import { createApi } from '@reduxjs/toolkit/query/react';
 import { createEndpointBaseQuery } from './baseQuery';
 import type { BaseQueryFn, FetchArgs, FetchBaseQueryError } from '@reduxjs/toolkit/query/react';
+import type { PaginatedResponse } from './types';
+
+/** Mirrors `ClientStatus` in the backend's client.entity.ts. */
+export type ClientStatus = 'active' | 'prospect' | 'former';
 
 // Define types for API requests/responses
+/**
+ * Mirrors the `Client` entity (src/clients/entities/client.entity.ts).
+ *
+ * The budget is a range (`budgetMin`/`budgetMax`) and the preferences are
+ * `simple-array` columns, so they come back as string arrays. This type
+ * previously declared a single `budget` and a single `propertyType`, neither
+ * of which is a column, so the form could not save what the API reads.
+ */
 export interface Client {
   id: string;
   agencyId: string;
@@ -10,30 +22,29 @@ export interface Client {
   lastName: string;
   email: string;
   phone?: string;
-  address?: string;
-  city?: string;
-  postalCode?: string;
-  budget?: number;
-  propertyType?: string;
+  preferredPropertyType?: string[];
+  preferredLocation?: string[];
+  budgetMin?: number;
+  budgetMax?: number;
   notes?: string;
-  status: string;
+  status: ClientStatus;
   createdAt: string;
   updatedAt: string;
 }
 
 export interface CreateClientDto {
-  agencyId?: string; // Set by backend from user context
+  /** Set by the backend from the request context. */
+  agencyId?: string;
   firstName: string;
   lastName: string;
   email: string;
-  phone?: string;
-  address?: string;
-  city?: string;
-  postalCode?: string;
-  budget?: number;
-  propertyType?: string;
+  phone: string;
+  preferredPropertyType?: string[];
+  preferredLocation?: string[];
+  budgetMin?: number;
+  budgetMax?: number;
   notes?: string;
-  status?: string;
+  status?: ClientStatus;
 }
 
 export interface UpdateClientDto extends Partial<CreateClientDto> {}
@@ -41,26 +52,8 @@ export interface UpdateClientDto extends Partial<CreateClientDto> {}
 export interface ClientFilters {
   page?: number;
   limit?: number;
-  status?: string;
+  status?: ClientStatus;
   search?: string;
-}
-
-export interface PaginatedResponse<T> {
-  data: T[];
-  total: number;
-  page: number;
-  limit: number;
-  totalPages: number;
-}
-
-export interface MatchPropertiesDto {
-  type?: string;
-  city?: string;
-  price?: number;
-}
-
-export interface MatchedClient extends Client {
-  matchScore: number;
 }
 
 // Create base query with reauth wrapper for clients endpoint
@@ -149,18 +142,6 @@ export const clientsApi = createApi({
         'Clients',
       ],
     }),
-
-    // Match clients to property criteria
-    matchProperties: builder.query<MatchedClient[], MatchPropertiesDto>({
-      query: (criteria) => {
-        const params = new URLSearchParams();
-        if (criteria.type) params.append('type', criteria.type);
-        if (criteria.city) params.append('city', criteria.city);
-        if (criteria.price !== undefined) params.append('price', criteria.price.toString());
-        
-        return `/match-properties?${params.toString()}`;
-      },
-    }),
   }),
 });
 
@@ -171,5 +152,4 @@ export const {
   useCreateClientMutation,
   useUpdateClientMutation,
   useDeleteClientMutation,
-  useMatchPropertiesQuery,
 } = clientsApi;

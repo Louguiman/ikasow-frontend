@@ -13,7 +13,6 @@ export interface RegisterRequest {
   firstName: string;
   lastName: string;
   agencyId?: string;
-  role?: string;
 }
 
 export interface AuthResponse {

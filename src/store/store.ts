@@ -10,6 +10,11 @@ import { usersApi } from './api/usersApi';
 import { agenciesApi } from './api/agenciesApi';
 import { serviceRequestsApi } from './api/serviceRequestsApi';
 import { invoicesApi } from './api/invoicesApi';
+import { leadsApi } from './api/leadsApi';
+import { notificationsApi } from './api/notificationsApi';
+import { paymentsApi } from './api/paymentsApi';
+import { leasesApi } from './api/leasesApi';
+import { documentsApi } from './api/documentsApi';
 
 export const store = configureStore({
   reducer: {
@@ -24,6 +29,11 @@ export const store = configureStore({
     [agenciesApi.reducerPath]: agenciesApi.reducer,
     [serviceRequestsApi.reducerPath]: serviceRequestsApi.reducer,
     [invoicesApi.reducerPath]: invoicesApi.reducer,
+    [leadsApi.reducerPath]: leadsApi.reducer,
+    [notificationsApi.reducerPath]: notificationsApi.reducer,
+    [paymentsApi.reducerPath]: paymentsApi.reducer,
+    [leasesApi.reducerPath]: leasesApi.reducer,
+    [documentsApi.reducerPath]: documentsApi.reducer,
   },
   // Add the RTK Query middleware
   middleware: (getDefaultMiddleware) =>
@@ -37,7 +47,12 @@ export const store = configureStore({
       usersApi.middleware,
       agenciesApi.middleware,
       serviceRequestsApi.middleware,
-      invoicesApi.middleware
+      invoicesApi.middleware,
+      leadsApi.middleware,
+      notificationsApi.middleware,
+      paymentsApi.middleware,
+      leasesApi.middleware,
+      documentsApi.middleware
     ),
 });
 

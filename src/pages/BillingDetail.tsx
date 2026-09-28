@@ -1,5 +1,6 @@
 import React from "react";
 import { useParams, useNavigate } from "react-router-dom";
+import { ADMIN_ROUTES } from "@/lib/routes";
 import DashboardLayout from "@/components/layout/DashboardLayout";
 import { useGetInvoiceByIdQuery, useDeleteInvoiceMutation } from "@/store/api/invoicesApi";
 import { toast } from "sonner";
@@ -63,7 +64,7 @@ const BillingDetail: React.FC = () => {
     try {
       await deleteInvoiceMutation(id).unwrap();
       toast.success("La facture a été supprimée avec succès.");
-      navigate("/billing");
+      navigate(ADMIN_ROUTES.billing);
     } catch (error) {
       toast.error("Erreur lors de la suppression de la facture.");
     }
@@ -132,7 +133,7 @@ const BillingDetail: React.FC = () => {
           <div className="flex items-center space-x-2">
             <Button
               variant="ghost"
-              onClick={() => navigate("/billing")}
+              onClick={() => navigate(ADMIN_ROUTES.billing)}
               className="mr-2"
             >
               <ArrowLeft className="h-4 w-4 mr-1" /> Retour
@@ -159,27 +160,19 @@ const BillingDetail: React.FC = () => {
               Imprimer / PDF
             </Button>
             <PermissionGate
-              allowedRoles={[
-                UserRole.PLATFORM_ADMIN,
-                UserRole.ADMIN,
-                UserRole.ACCOUNTANT,
-              ]}
+              route="PATCH /invoices/:id"
             >
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => navigate(`/billing/edit/${payment.id}`)}
+                onClick={() => navigate(ADMIN_ROUTES.billingEdit(payment.id))}
               >
                 <Edit className="h-4 w-4 mr-2" />
                 Modifier
               </Button>
             </PermissionGate>
             <PermissionGate
-              allowedRoles={[
-                UserRole.PLATFORM_ADMIN,
-                UserRole.ADMIN,
-                UserRole.ACCOUNTANT,
-              ]}
+              route="DELETE /invoices/:id"
             >
               <AlertDialog>
                 <AlertDialogTrigger asChild>
@@ -276,7 +269,7 @@ const BillingDetail: React.FC = () => {
                   variant="outline"
                   size="sm"
                   className="mt-2"
-                  onClick={() => navigate(`/clients/${payment.tenantId}`)}
+                  onClick={() => navigate(ADMIN_ROUTES.clientDetail(payment.tenantId))}
                 >
                   <User className="h-4 w-4 mr-2" />
                   Voir le locataire

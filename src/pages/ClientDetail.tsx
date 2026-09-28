@@ -1,7 +1,9 @@
 import React from "react";
 import { useParams, useNavigate } from "react-router-dom";
+import { ADMIN_ROUTES } from "@/lib/routes";
 import DashboardLayout from "@/components/layout/DashboardLayout";
-import { useGetClientByIdQuery, useDeleteClientMutation, useMatchPropertiesQuery } from "@/store/api/clientsApi";
+import { useGetClientByIdQuery, useDeleteClientMutation } from "@/store/api/clientsApi";
+import { useGetPropertiesQuery } from "@/store/api/propertiesApi";
 import { toast } from "sonner";
 import {
   Card,
@@ -54,16 +56,40 @@ const ClientDetail: React.FC = () => {
 
   const [deleteClientMutation, { isLoading: isDeleting }] = useDeleteClientMutation();
 
-  // Fetch matched properties for this client
+  /**
+   * Matching properties come from the properties list, filtered by this
+   * client's own criteria.
+   *
+   * The legacy `GET /clients/match-properties` (which answered with *clients*
+   * carrying a matchScore, no client id, and rendered scored clients as if they
+   * were properties) has been removed. The properties list supports the three
+   * filters we need (type / city / maxPrice).
+   *
+   * The client's preferences are arrays; the list filter takes a single value,
+   * so the first entry is used as the representative criterion.
+   */
+  const matchFilters = {
+    page: 1,
+    limit: 5,
+    ...(client?.budgetMax ? { maxPrice: client.budgetMax } : {}),
+    ...(client?.budgetMin ? { minPrice: client.budgetMin } : {}),
+    ...(client?.preferredPropertyType?.[0]
+      ? { type: client.preferredPropertyType[0] }
+      : {}),
+    ...(client?.preferredLocation?.[0]
+      ? { city: client.preferredLocation[0] }
+      : {}),
+  };
+  const hasMatchCriteria =
+    client?.budgetMax !== undefined ||
+    client?.preferredPropertyType?.length !== 0 ||
+    client?.preferredLocation?.length !== 0;
+
   const {
     data: matchedProperties,
-    isLoading: isLoadingMatches
-  } = useMatchPropertiesQuery({
-    type: client?.propertyType,
-    city: client?.city,
-    price: client?.budget,
-  }, {
-    skip: !client,
+    isLoading: isLoadingMatches,
+  } = useGetPropertiesQuery(matchFilters, {
+    skip: !client || !hasMatchCriteria,
   });
 
   const handleDelete = async () => {
@@ -72,7 +98,7 @@ const ClientDetail: React.FC = () => {
     try {
       await deleteClientMutation(id).unwrap();
       toast.success("Le client a été supprimé avec succès.");
-      navigate("/clients");
+      navigate(ADMIN_ROUTES.clients);
     } catch (error) {
       toast.error("Erreur lors de la suppression du client.");
     }
@@ -131,7 +157,7 @@ const ClientDetail: React.FC = () => {
           <div className="flex items-center space-x-2">
             <Button
               variant="ghost"
-              onClick={() => navigate("/clients")}
+              onClick={() => navigate(ADMIN_ROUTES.clients)}
               className="mr-2"
             >
               <ArrowLeft className="h-4 w-4 mr-1" /> Retour
@@ -145,27 +171,19 @@ const ClientDetail: React.FC = () => {
           </div>
           <div className="flex space-x-2">
             <PermissionGate
-              allowedRoles={[
-                UserRole.PLATFORM_ADMIN,
-                UserRole.ADMIN,
-                UserRole.AGENT,
-              ]}
+              route="PATCH /clients/:id"
             >
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => navigate(`/clients/edit/${client.id}`)}
+                onClick={() => navigate(ADMIN_ROUTES.clientEdit(client.id))}
               >
                 <Edit className="h-4 w-4 mr-2" />
                 Modifier
               </Button>
             </PermissionGate>
             <PermissionGate
-              allowedRoles={[
-                UserRole.PLATFORM_ADMIN,
-                UserRole.ADMIN,
-                UserRole.AGENT,
-              ]}
+              route="DELETE /clients/:id"
             >
               <AlertDialog>
                 <AlertDialogTrigger asChild>
@@ -228,12 +246,14 @@ const ClientDetail: React.FC = () => {
                   </a>
                 </div>
               )}
-              <div className="flex items-center">
-                <MapPin className="h-4 w-4 mr-2 text-gray-500" />
-                <span className="text-gray-700">
-                  {client.city || 'Ville non spécifiée'} {client.postalCode ? `(${client.postalCode})` : ''}
-                </span>
-              </div>
+              {client.preferredLocation && client.preferredLocation.length > 0 && (
+                <div className="flex items-center">
+                  <MapPin className="h-4 w-4 mr-2 text-gray-500" />
+                  <span className="text-gray-700">
+                    Recherche à : {client.preferredLocation.join(', ')}
+                  </span>
+                </div>
+              )}
               <div className="flex items-center">
                 <Calendar className="h-4 w-4 mr-2 text-gray-500" />
                 <span className="text-gray-700">
@@ -249,16 +269,28 @@ const ClientDetail: React.FC = () => {
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="flex items-center justify-between">
-                <span className="text-sm text-gray-500">Budget Max:</span>
-                <span className="font-semibold">{client.budget ? `${client.budget.toLocaleString()} €` : 'N/A'}</span>
+                <span className="text-sm text-gray-500">Budget:</span>
+                <span className="font-semibold">
+                  {client.budgetMin || client.budgetMax
+                    ? `${(client.budgetMin ?? 0).toLocaleString()} € – ${(client.budgetMax ?? 0).toLocaleString()} €`
+                    : 'N/A'}
+                </span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-sm text-gray-500">Type de bien:</span>
-                <span className="font-semibold capitalize">{client.propertyType || 'N/A'}</span>
+                <span className="text-sm text-gray-500">Types de bien:</span>
+                <span className="font-semibold capitalize">
+                  {client.preferredPropertyType?.length
+                    ? client.preferredPropertyType.join(', ')
+                    : 'N/A'}
+                </span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-sm text-gray-500">Emplacement:</span>
-                <span className="font-semibold">{client.city || 'N/A'}</span>
+                <span className="text-sm text-gray-500">Villes:</span>
+                <span className="font-semibold">
+                  {client.preferredLocation?.length
+                    ? client.preferredLocation.join(', ')
+                    : 'N/A'}
+                </span>
               </div>
               {client.notes && (
                 <div className="mt-4">
@@ -281,13 +313,13 @@ const ClientDetail: React.FC = () => {
                 <div className="flex justify-center py-4">
                   <Loader2 className="h-6 w-6 animate-spin text-ikasow-blue" />
                 </div>
-              ) : matchedProperties && matchedProperties.length > 0 ? (
+              ) : matchedProperties?.data && matchedProperties.data.length > 0 ? (
                 <div className="space-y-3">
-                  {matchedProperties.slice(0, 5).map((property: any) => (
+                  {matchedProperties.data.map((property) => (
                     <div
                       key={property.id}
                       className="flex items-center justify-between p-2 hover:bg-gray-50 rounded-md border border-transparent hover:border-gray-100 cursor-pointer transition-colors"
-                      onClick={() => navigate(`/admin/properties/${property.id}`)}
+                      onClick={() => navigate(ADMIN_ROUTES.propertyDetail(property.id))}
                     >
                       <div className="flex items-center overflow-hidden">
                         <div className="w-10 h-10 bg-gray-100 rounded flex items-center justify-center mr-3 flex-shrink-0">
@@ -295,28 +327,37 @@ const ClientDetail: React.FC = () => {
                         </div>
                         <div className="overflow-hidden">
                           <p className="text-sm font-medium truncate">{property.title}</p>
-                          <p className="text-xs text-gray-500">{property.price.toLocaleString()} € • {property.city}</p>
+                          <p className="text-xs text-gray-500">
+                            {property.price.toLocaleString()} € • {property.city}
+                          </p>
                         </div>
                       </div>
                       <Badge variant="outline" className="text-[10px] ml-2">
-                        {Math.round(property.matchScore * 100)}%
+                        {property.status}
                       </Badge>
                     </div>
                   ))}
-                  {matchedProperties.length > 5 && (
-                    <Button variant="link" size="sm" className="w-full text-xs" onClick={() => navigate('/admin/properties')}>
-                      Voir tous les {matchedProperties.length} biens
+                  {matchedProperties.total > 5 && (
+                    <Button
+                      variant="link"
+                      size="sm"
+                      className="w-full text-xs"
+                      onClick={() => navigate(ADMIN_ROUTES.properties)}
+                    >
+                      Voir les {matchedProperties.total} biens correspondants
                     </Button>
                   )}
                 </div>
               ) : (
                 <p className="text-gray-500 italic text-sm text-center py-4">
-                  Aucun bien ne correspond aux critères actuels.
+                  {hasMatchCriteria
+                    ? 'Aucun bien ne correspond aux critères de ce client.'
+                    : "Ce client n'a pas de critères de recherche, rien à comparer."}
                 </p>
               )}
             </CardContent>
             <CardFooter>
-              <Button variant="outline" size="sm" className="w-full" onClick={() => navigate(`/clients/edit/${client.id}`)}>
+              <Button variant="outline" size="sm" className="w-full" onClick={() => navigate(ADMIN_ROUTES.clientEdit(client.id))}>
                 Ajuster les préférences
               </Button>
             </CardFooter>

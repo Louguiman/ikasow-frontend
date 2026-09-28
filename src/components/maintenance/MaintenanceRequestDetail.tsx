@@ -1,6 +1,7 @@
 
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { ADMIN_ROUTES } from '@/lib/routes';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -105,7 +106,7 @@ const MaintenanceRequestDetail: React.FC<MaintenanceRequestDetailProps> = ({
   const handleDelete = async () => {
     try {
       await deleteRequest(request.id).unwrap();
-      navigate('/maintenance');
+      navigate(ADMIN_ROUTES.maintenance);
     } catch (error) {
       console.error('Delete error:', error);
     }
@@ -132,7 +133,7 @@ const MaintenanceRequestDetail: React.FC<MaintenanceRequestDetailProps> = ({
                 variant="ghost"
                 size="sm"
                 className="mr-2"
-                onClick={() => navigate('/maintenance')}
+                onClick={() => navigate(ADMIN_ROUTES.maintenance)}
               >
                 <ArrowLeft className="h-4 w-4" />
               </Button>
@@ -164,7 +165,7 @@ const MaintenanceRequestDetail: React.FC<MaintenanceRequestDetailProps> = ({
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => navigate(`/maintenance/edit/${request.id}`)}
+                onClick={() => navigate(ADMIN_ROUTES.maintenanceEdit(request.id))}
               >
                 <Pencil className="h-4 w-4 mr-2" />
                 Modifier

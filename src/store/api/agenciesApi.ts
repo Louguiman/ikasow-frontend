@@ -1,6 +1,7 @@
 import { createApi } from '@reduxjs/toolkit/query/react';
 import { createEndpointBaseQuery } from './baseQuery';
 import type { BaseQueryFn, FetchArgs, FetchBaseQueryError } from '@reduxjs/toolkit/query/react';
+import type { PaginatedResponse } from './types';
 
 // Define types for API requests/responses
 export interface Agency {
@@ -13,7 +14,13 @@ export interface Agency {
   postalCode?: string;
   logo?: string;
   website?: string;
-  description?: string;
+  /**
+   * Public-portal identity, generated on create and validated for uniqueness
+   * on update. Resolved by AgencyContextMiddleware to scope every public row.
+   */
+  subdomain: string;
+  primaryColor?: string;
+  secondaryColor?: string;
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
@@ -28,7 +35,14 @@ export interface CreateAgencyDto {
   postalCode?: string;
   logo?: string;
   website?: string;
-  description?: string;
+  /**
+   * Optional: the backend generates a unique subdomain from `name` when this is
+   * omitted. Every field below `name` is also present on the backend DTO; there
+   * is no `description` column, so adding one here would 400.
+   */
+  subdomain?: string;
+  primaryColor?: string;
+  secondaryColor?: string;
 }
 
 export interface UpdateAgencyDto extends Partial<CreateAgencyDto> {
@@ -40,14 +54,6 @@ export interface AgencyFilters {
   limit?: number;
   search?: string;
   isActive?: boolean;
-}
-
-export interface PaginatedResponse<T> {
-  data: T[];
-  total: number;
-  page: number;
-  limit: number;
-  totalPages: number;
 }
 
 // Create base query with reauth wrapper for agencies endpoint

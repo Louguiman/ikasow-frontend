@@ -1,5 +1,6 @@
 import React from "react";
 import { useParams, useNavigate } from "react-router-dom";
+import { ADMIN_ROUTES } from "@/lib/routes";
 import DashboardLayout from "@/components/layout/DashboardLayout";
 import {
   useGetAgencyByIdQuery,
@@ -68,7 +69,7 @@ const AgencyDetail: React.FC = () => {
     try {
       await deleteAgencyMutation(id).unwrap();
       toast.success("L'agence a été supprimée avec succès.");
-      navigate("/agencies");
+      navigate(ADMIN_ROUTES.agencies);
     } catch (error) {
       toast.error("Erreur lors de la suppression de l'agence.");
     }
@@ -152,7 +153,7 @@ const AgencyDetail: React.FC = () => {
           <div className="flex items-center space-x-2">
             <Button
               variant="ghost"
-              onClick={() => navigate("/agencies")}
+              onClick={() => navigate(ADMIN_ROUTES.agencies)}
               className="mr-2"
             >
               <ArrowLeft className="h-4 w-4 mr-1" /> Retour
@@ -166,17 +167,17 @@ const AgencyDetail: React.FC = () => {
             </Badge>
           </div>
           <div className="flex space-x-2">
-            <PermissionGate allowedRoles={[UserRole.PLATFORM_ADMIN]}>
+            <PermissionGate route="PATCH /agencies/:id">
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => navigate(`/agencies/edit/${agency.id}`)}
+                onClick={() => navigate(ADMIN_ROUTES.agencyEdit(agency.id))}
               >
                 <Edit className="h-4 w-4 mr-2" />
                 Modifier
               </Button>
             </PermissionGate>
-            <PermissionGate allowedRoles={[UserRole.PLATFORM_ADMIN]}>
+            <PermissionGate route="DELETE /agencies/:id">
               <AlertDialog>
                 <AlertDialogTrigger asChild>
                   <Button variant="destructive" size="sm">
@@ -288,17 +289,6 @@ const AgencyDetail: React.FC = () => {
             </CardContent>
           </Card>
         </div>
-
-        {agency.description && (
-          <Card>
-            <CardHeader>
-              <CardTitle>Description</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-gray-700">{agency.description}</p>
-            </CardContent>
-          </Card>
-        )}
 
         <Card>
           <CardHeader>

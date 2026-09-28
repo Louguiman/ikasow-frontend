@@ -23,13 +23,11 @@ import { PropertyFilters } from "@/store/api/publicApi";
 interface PropertySearchFiltersProps {
   filters: PropertyFilters;
   onFilterChange: (filters: PropertyFilters) => void;
-  onSearch: () => void;
 }
 
 const PropertySearchFilters = ({
   filters,
   onFilterChange,
-  onSearch,
 }: PropertySearchFiltersProps) => {
   const [isOpen, setIsOpen] = useState(false);
 
@@ -174,11 +172,8 @@ const PropertySearchFilters = ({
         </Select>
       </div>
 
-      {/* Action Buttons */}
+      {/* Filters apply as they change, so there is no Apply button. */}
       <div className="flex gap-2 pt-4">
-        <Button onClick={onSearch} className="flex-1">
-          Apply Filters
-        </Button>
         {hasActiveFilters && (
           <Button onClick={handleClearFilters} variant="outline">
             <X className="h-4 w-4 mr-2" />

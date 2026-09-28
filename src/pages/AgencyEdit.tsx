@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
+import { ADMIN_ROUTES } from "@/lib/routes";
 import DashboardLayout from "@/components/layout/DashboardLayout";
 import {
   useGetAgencyByIdQuery,
@@ -10,7 +11,6 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { ArrowLeft, Loader2 } from "lucide-react";
 
@@ -35,7 +35,6 @@ const AgencyEdit: React.FC = () => {
     city: "",
     postalCode: "",
     website: "",
-    description: "",
     isActive: true,
   });
 
@@ -49,7 +48,6 @@ const AgencyEdit: React.FC = () => {
         city: agency.city || "",
         postalCode: agency.postalCode || "",
         website: agency.website || "",
-        description: agency.description || "",
         isActive: agency.isActive,
       });
     }
@@ -74,7 +72,7 @@ const AgencyEdit: React.FC = () => {
     try {
       await updateAgency({ id, data: formData }).unwrap();
       toast.success("L'agence a été mise à jour avec succès.");
-      navigate(`/agencies/${id}`);
+      navigate(ADMIN_ROUTES.agencyDetail(id));
     } catch (error: any) {
       toast.error(
         error?.data?.message || "Erreur lors de la mise à jour de l'agence."
@@ -112,7 +110,7 @@ const AgencyEdit: React.FC = () => {
         <div className="flex items-center">
           <Button
             variant="ghost"
-            onClick={() => navigate(`/agencies/${id}`)}
+            onClick={() => navigate(ADMIN_ROUTES.agencyDetail(id))}
             className="mr-2"
           >
             <ArrowLeft className="h-4 w-4 mr-1" /> Retour
@@ -205,17 +203,6 @@ const AgencyEdit: React.FC = () => {
                 />
               </div>
 
-              <div className="space-y-2">
-                <Label htmlFor="description">Description</Label>
-                <Textarea
-                  id="description"
-                  name="description"
-                  value={formData.description}
-                  onChange={handleChange}
-                  rows={4}
-                />
-              </div>
-
               <div className="flex items-center space-x-2">
                 <Switch
                   id="isActive"
@@ -229,7 +216,7 @@ const AgencyEdit: React.FC = () => {
                 <Button
                   type="button"
                   variant="outline"
-                  onClick={() => navigate(`/agencies/${id}`)}
+                  onClick={() => navigate(ADMIN_ROUTES.agencyDetail(id))}
                 >
                   Annuler
                 </Button>

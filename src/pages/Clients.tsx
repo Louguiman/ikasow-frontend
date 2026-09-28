@@ -1,19 +1,23 @@
 import React, { useState } from "react";
+import { useDebounce } from "@/hooks/useDebounce";
 import { useNavigate } from "react-router-dom";
+import { ADMIN_ROUTES } from "@/lib/routes";
 import DashboardLayout from "@/components/layout/DashboardLayout";
 import ClientList from "@/components/client/ClientList";
 import { Button } from "@/components/ui/button";
 import { Plus, Search, Loader2 } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
-import { useGetClientsQuery } from "@/store/api/clientsApi";
+import { useGetClientsQuery, ClientStatus } from "@/store/api/clientsApi";
 import { PermissionGate } from "@/components/auth/PermissionGate";
 import { UserRole } from "@/lib/permissions";
 
 const ClientsPage: React.FC = () => {
   const navigate = useNavigate();
   const [searchTerm, setSearchTerm] = useState("");
-  const [filter, setFilter] = useState("all");
+  // Keep the input responsive but only query once typing pauses.
+  const debouncedSearch = useDebounce(searchTerm);
+  const [filter, setFilter] = useState<"all" | ClientStatus>("all");
   const [page, setPage] = useState(1);
   const limit = 20;
 
@@ -22,7 +26,7 @@ const ClientsPage: React.FC = () => {
     page,
     limit,
     ...(filter !== "all" && { status: filter }),
-    ...(searchTerm && { search: searchTerm }),
+    ...(debouncedSearch && { search: debouncedSearch }),
   };
 
   // Use RTK Query to fetch clients
@@ -32,17 +36,8 @@ const ClientsPage: React.FC = () => {
     error,
   } = useGetClientsQuery(filters);
 
-  // Transform API data to match ClientProps interface
-  const clients = (data?.data || []).map(client => ({
-    id: client.id,
-    first_name: client.firstName,
-    last_name: client.lastName,
-    email: client.email,
-    phone: client.phone,
-    address: client.city ? `${client.city}${client.postalCode ? ', ' + client.postalCode : ''}` : undefined,
-    status: client.status,
-    created_at: client.createdAt,
-  }));
+  // The API response already matches what ClientList/ClientCard render.
+  const clients = data?.data || [];
 
   const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setSearchTerm(e.target.value);
@@ -50,12 +45,12 @@ const ClientsPage: React.FC = () => {
   };
 
   const handleTabChange = (value: string) => {
-    setFilter(value);
+    setFilter(value as "all" | ClientStatus);
     setPage(1); // Reset to first page
   };
 
   const handleAddClient = () => {
-    navigate("/clients/new");
+    navigate(ADMIN_ROUTES.clientNew);
   };
 
   return (
@@ -66,11 +61,7 @@ const ClientsPage: React.FC = () => {
             Gestion des Clients
           </h1>
           <PermissionGate
-            allowedRoles={[
-              UserRole.PLATFORM_ADMIN,
-              UserRole.ADMIN,
-              UserRole.AGENT,
-            ]}
+            route="POST /clients"
           >
             <Button onClick={handleAddClient}>
               <Plus className="mr-2 h-4 w-4" /> Ajouter un client
@@ -97,10 +88,13 @@ const ClientsPage: React.FC = () => {
           value={filter}
         >
           <TabsList className="w-full md:w-auto grid grid-cols-4 md:inline-flex">
+            {/* The value is the API enum (ClientStatus); only the label is French.
+                These used to send "Actif"/"Prospect"/"Ancien", which matched no
+                row once clients.status became a real column. */}
             <TabsTrigger value="all">Tous</TabsTrigger>
-            <TabsTrigger value="Actif">Actifs</TabsTrigger>
-            <TabsTrigger value="Prospect">Prospects</TabsTrigger>
-            <TabsTrigger value="Ancien">Anciens</TabsTrigger>
+            <TabsTrigger value="active">Actifs</TabsTrigger>
+            <TabsTrigger value="prospect">Prospects</TabsTrigger>
+            <TabsTrigger value="former">Anciens</TabsTrigger>
           </TabsList>
 
           <TabsContent value={filter} className="mt-6 space-y-6">

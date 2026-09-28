@@ -1,5 +1,7 @@
 import React, { useState } from "react";
+import { useDebounce } from "@/hooks/useDebounce";
 import { useNavigate } from "react-router-dom";
+import { ADMIN_ROUTES } from "@/lib/routes";
 import DashboardLayout from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Plus, Search, Loader2, Edit, Trash, Eye } from "lucide-react";
@@ -32,6 +34,8 @@ import { toast } from "sonner";
 const AgenciesPage: React.FC = () => {
   const navigate = useNavigate();
   const [searchTerm, setSearchTerm] = useState("");
+  // Keep the input responsive but only query once typing pauses.
+  const debouncedSearch = useDebounce(searchTerm);
   const [page, setPage] = useState(1);
   const limit = 20;
 
@@ -39,7 +43,7 @@ const AgenciesPage: React.FC = () => {
   const filters = {
     page,
     limit,
-    ...(searchTerm && { search: searchTerm }),
+    ...(debouncedSearch && { search: debouncedSearch }),
   };
 
   // Use RTK Query to fetch agencies
@@ -53,15 +57,15 @@ const AgenciesPage: React.FC = () => {
   };
 
   const handleAddAgency = () => {
-    navigate("/agencies/new");
+    navigate(ADMIN_ROUTES.agencyNew);
   };
 
   const handleViewAgency = (agencyId: string) => {
-    navigate(`/agencies/${agencyId}`);
+    navigate(ADMIN_ROUTES.agencyDetail(agencyId));
   };
 
   const handleEditAgency = (agencyId: string) => {
-    navigate(`/agencies/edit/${agencyId}`);
+    navigate(ADMIN_ROUTES.agencyEdit(agencyId));
   };
 
   const handleDeleteAgency = async (agencyId: string, agencyName: string) => {
@@ -80,7 +84,7 @@ const AgenciesPage: React.FC = () => {
           <h1 className="text-2xl font-bold tracking-tight">
             Gestion des agences
           </h1>
-          <PermissionGate allowedRoles={[UserRole.PLATFORM_ADMIN]}>
+          <PermissionGate route="POST /agencies">
             <Button onClick={handleAddAgency}>
               <Plus className="mr-2 h-4 w-4" /> Ajouter une agence
             </Button>
@@ -145,7 +149,7 @@ const AgenciesPage: React.FC = () => {
                         <TableCell className="text-right">
                           <div className="flex justify-end gap-2">
                             <PermissionGate
-                              allowedRoles={[UserRole.PLATFORM_ADMIN]}
+                              route="GET /agencies"
                             >
                               <Button
                                 variant="outline"
@@ -156,7 +160,7 @@ const AgenciesPage: React.FC = () => {
                               </Button>
                             </PermissionGate>
                             <PermissionGate
-                              allowedRoles={[UserRole.PLATFORM_ADMIN, UserRole.ADMIN]}
+                              route="PATCH /agencies/:id"
                             >
                               <Button
                                 variant="outline"
@@ -167,7 +171,7 @@ const AgenciesPage: React.FC = () => {
                               </Button>
                             </PermissionGate>
                             <PermissionGate
-                              allowedRoles={[UserRole.PLATFORM_ADMIN]}
+                              route="DELETE /agencies/:id"
                             >
                               <AlertDialog>
                                 <AlertDialogTrigger asChild>

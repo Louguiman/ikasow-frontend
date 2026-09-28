@@ -4,7 +4,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Button } from "@/components/ui/button";
 import { Check, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { subscriptionPlans } from "@/lib/auth";
+import { subscriptionPlans } from "@/lib/subscriptionPlans";
 import { useAuth } from '@/contexts/AuthContext';
 
 interface SubscriptionPlanProps {

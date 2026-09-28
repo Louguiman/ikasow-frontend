@@ -1,6 +1,7 @@
 
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
+import { ADMIN_ROUTES } from '@/lib/routes';
 import DashboardLayout from '@/components/layout/DashboardLayout';
 import InvoiceForm from '@/components/payment/InvoiceForm';
 import { usePermissions } from '@/hooks/usePermissions';
@@ -35,7 +36,7 @@ const BillingNew: React.FC = () => {
                 </p>
                 <Button
                   className="mt-6"
-                  onClick={() => navigate('/billing')}
+                  onClick={() => navigate(ADMIN_ROUTES.billing)}
                 >
                   <ArrowLeft className="mr-2 h-4 w-4" />
                   Retour à la liste

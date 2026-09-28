@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { AlertCircle, Loader2, Search } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -30,11 +30,14 @@ const PublicPropertyList = () => {
 
   const { data, isLoading, error, refetch } = useGetPublicPropertiesQuery(filters);
 
-  // Refetch when filters change
-  useEffect(() => {
-    refetch();
-  }, [filters, refetch]);
-
+  /**
+   * There is deliberately no `useEffect(refetch, [filters])` here.
+   *
+   * `useGetPublicPropertiesQuery` re-subscribes whenever its argument changes,
+   * so the effect fired a second request for filters that were already being
+   * fetched, and `handleSearch` fired a third. `refetch` is only kept for the
+   * explicit "retry" button on the error state.
+   */
   const handleFilterChange = (newFilters: PropertyFilters) => {
     setFilters({
       ...newFilters,
@@ -42,9 +45,6 @@ const PublicPropertyList = () => {
     });
   };
 
-  const handleSearch = () => {
-    refetch();
-  };
 
   const handlePageChange = (page: number) => {
     setFilters((prev) => ({ ...prev, page }));
@@ -96,10 +96,13 @@ const PublicPropertyList = () => {
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
         {/* Filters Sidebar */}
         <aside className="lg:col-span-1">
+          {/* No onSearch: every control in the panel writes straight into
+              `filters`, so a submit button could only ever refetch what had
+              already been requested. The Apply button was removed rather than
+              left doing nothing. */}
           <PropertySearchFilters
             filters={filters}
             onFilterChange={handleFilterChange}
-            onSearch={handleSearch}
           />
         </aside>
 

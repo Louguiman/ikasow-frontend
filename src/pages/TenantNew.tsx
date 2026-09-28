@@ -1,10 +1,10 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { ADMIN_ROUTES } from "@/lib/routes";
 import DashboardLayout from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Select,
@@ -15,7 +15,12 @@ import {
 } from "@/components/ui/select";
 import { toast } from "sonner";
 import { ArrowLeft, Save, Loader2 } from "lucide-react";
-import { useCreateTenantMutation, CreateTenantDto } from "@/store/api/tenantsApi";
+import {
+  useCreateTenantMutation,
+  CreateTenantDto,
+  PaymentFrequency,
+  TenantStatus,
+} from "@/store/api/tenantsApi";
 import { useGetPropertiesQuery } from "@/store/api/propertiesApi";
 
 const TenantNewPage: React.FC = () => {
@@ -30,12 +35,8 @@ const TenantNewPage: React.FC = () => {
     email: "",
     phone: "",
     propertyId: "",
-    leaseStartDate: "",
-    leaseEndDate: "",
-    rentAmount: 0,
-    depositAmount: 0,
-    status: "pending",
-    notes: "",
+    paymentFrequency: "monthly" as PaymentFrequency,
+    status: "pending" as TenantStatus,
   });
 
   const handleChange = (
@@ -45,11 +46,6 @@ const TenantNewPage: React.FC = () => {
     setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
-  const handleNumberChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const { name, value } = e.target;
-    setFormData((prev) => ({ ...prev, [name]: parseFloat(value) || 0 }));
-  };
-
   const handleSelectChange = (name: string, value: string) => {
     setFormData((prev) => ({ ...prev, [name]: value }));
   };
@@ -57,10 +53,19 @@ const TenantNewPage: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
+    // These are all @IsNotEmpty on the DTO. Checking here turns an opaque 400
+    // into a message that names the missing field.
+    if (!formData.propertyId) {
+      toast.error("Veuillez sélectionner une propriété.");
+      return;
+    }
     try {
       const result = await createTenant(formData).unwrap();
       toast.success("Le locataire a été créé avec succès.");
-      navigate(`/tenants/${result.id}`);
+      // Straight to the lease form. The four contract fields left this form with
+      // their columns, and sending them is now a 400, so the only way to record
+      // terms for a brand new tenant is to ask for them next.
+      navigate(ADMIN_ROUTES.leaseNew(result.id));
     } catch (error) {
       if (error && typeof error === 'object' && 'status' in error && error.status === 403) {
         toast.error("Vous n'avez pas les permissions nécessaires pour créer un locataire.");
@@ -71,7 +76,7 @@ const TenantNewPage: React.FC = () => {
   };
 
   const handleBack = () => {
-    navigate("/tenants");
+    navigate(ADMIN_ROUTES.tenants);
   };
 
   return (
@@ -136,6 +141,7 @@ const TenantNewPage: React.FC = () => {
                   <Input
                     id="phone"
                     name="phone"
+                    required
                     value={formData.phone}
                     onChange={handleChange}
                     placeholder="+33 6 12 34 56 78"
@@ -143,7 +149,7 @@ const TenantNewPage: React.FC = () => {
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="propertyId">Propriété</Label>
+                  <Label htmlFor="propertyId">Propriété *</Label>
                   <Select
                     value={formData.propertyId}
                     onValueChange={(value) => handleSelectChange("propertyId", value)}
@@ -152,7 +158,6 @@ const TenantNewPage: React.FC = () => {
                       <SelectValue placeholder="Sélectionner une propriété" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="">Aucune propriété</SelectItem>
                       {propertiesData?.data?.map((property) => (
                         <SelectItem key={property.id} value={property.id}>
                           {property.title}
@@ -181,65 +186,31 @@ const TenantNewPage: React.FC = () => {
                   </Select>
                 </div>
 
-                <div className="space-y-2">
-                  <Label htmlFor="leaseStartDate">Début du bail</Label>
-                  <Input
-                    id="leaseStartDate"
-                    name="leaseStartDate"
-                    type="date"
-                    value={formData.leaseStartDate}
-                    onChange={handleChange}
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="leaseEndDate">Fin du bail</Label>
-                  <Input
-                    id="leaseEndDate"
-                    name="leaseEndDate"
-                    type="date"
-                    value={formData.leaseEndDate}
-                    onChange={handleChange}
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="rentAmount">Loyer mensuel (€)</Label>
-                  <Input
-                    id="rentAmount"
-                    name="rentAmount"
-                    type="number"
-                    step="0.01"
-                    value={formData.rentAmount}
-                    onChange={handleNumberChange}
-                    placeholder="0.00"
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="depositAmount">Dépôt de garantie (€)</Label>
-                  <Input
-                    id="depositAmount"
-                    name="depositAmount"
-                    type="number"
-                    step="0.01"
-                    value={formData.depositAmount}
-                    onChange={handleNumberChange}
-                    placeholder="0.00"
-                  />
-                </div>
+                {/*
+                  Début/fin du bail, loyer et dépôt de garantie ne sont plus
+                  saisis ici : ces colonnes ont été retirées de `tenants`
+                  (1764366900000) et vivent dans `leases`. Le locataire est
+                  enregistré d'abord, puis ses conditions de bail.
+                */}
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="notes">Notes</Label>
-                <Textarea
-                  id="notes"
-                  name="notes"
-                  value={formData.notes}
-                  onChange={handleChange}
-                  rows={4}
-                  placeholder="Notes additionnelles..."
-                />
+                <Label htmlFor="paymentFrequency">Fréquence de paiement *</Label>
+                <Select
+                  value={formData.paymentFrequency}
+                  onValueChange={(value) =>
+                    handleSelectChange("paymentFrequency", value)
+                  }
+                >
+                  <SelectTrigger id="paymentFrequency">
+                    <SelectValue placeholder="Sélectionner" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="monthly">Mensuel</SelectItem>
+                    <SelectItem value="quarterly">Trimestriel</SelectItem>
+                    <SelectItem value="yearly">Annuel</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
 
               <div className="flex justify-end gap-2 pt-4">

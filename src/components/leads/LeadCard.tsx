@@ -1,5 +1,6 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
+import { ADMIN_ROUTES } from '@/lib/routes';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Mail, Phone, Calendar, Building } from 'lucide-react';
@@ -40,7 +41,7 @@ const LeadCard: React.FC<LeadCardProps> = ({ lead }) => {
   return (
     <Card
       className="hover:shadow-md transition-shadow cursor-pointer"
-      onClick={() => navigate(`/leads/${lead.id}`)}
+      onClick={() => navigate(ADMIN_ROUTES.leadDetail(lead.id))}
     >
       <CardContent className="p-6">
         <div className="flex items-start justify-between mb-4">

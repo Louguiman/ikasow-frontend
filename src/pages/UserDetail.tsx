@@ -1,5 +1,6 @@
 import React from "react";
 import { useParams, useNavigate } from "react-router-dom";
+import { ADMIN_ROUTES } from "@/lib/routes";
 import DashboardLayout from "@/components/layout/DashboardLayout";
 import {
   useGetUserByIdQuery,
@@ -51,7 +52,7 @@ const UserDetail: React.FC = () => {
     try {
       await deleteUserMutation(id).unwrap();
       toast.success("L'utilisateur a été supprimé avec succès.");
-      navigate("/users");
+      navigate(ADMIN_ROUTES.users);
     } catch (error) {
       toast.error("Erreur lors de la suppression de l'utilisateur.");
     }
@@ -135,7 +136,7 @@ const UserDetail: React.FC = () => {
           <div className="flex items-center space-x-2">
             <Button
               variant="ghost"
-              onClick={() => navigate("/users")}
+              onClick={() => navigate(ADMIN_ROUTES.users)}
               className="mr-2"
             >
               <ArrowLeft className="h-4 w-4 mr-1" /> Retour
@@ -152,19 +153,19 @@ const UserDetail: React.FC = () => {
           </div>
           <div className="flex space-x-2">
             <PermissionGate
-              allowedRoles={[UserRole.PLATFORM_ADMIN, UserRole.ADMIN]}
+              route="PATCH /users/:id"
             >
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => navigate(`/users/edit/${user.id}`)}
+                onClick={() => navigate(ADMIN_ROUTES.userEdit(user.id))}
               >
                 <Edit className="h-4 w-4 mr-2" />
                 Modifier
               </Button>
             </PermissionGate>
             <PermissionGate
-              allowedRoles={[UserRole.PLATFORM_ADMIN, UserRole.ADMIN]}
+              route="DELETE /users/:id"
             >
               <AlertDialog>
                 <AlertDialogTrigger asChild>

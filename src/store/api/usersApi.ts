@@ -2,6 +2,7 @@ import { createApi } from '@reduxjs/toolkit/query/react';
 import { createEndpointBaseQuery } from './baseQuery';
 import type { BaseQueryFn, FetchArgs, FetchBaseQueryError } from '@reduxjs/toolkit/query/react';
 import { UserRole } from '@/lib/permissions';
+import type { PaginatedResponse } from './types';
 
 // Define types for API requests/responses
 export interface User {
@@ -40,14 +41,6 @@ export interface UserFilters {
   role?: UserRole;
   search?: string;
   agencyId?: string;
-}
-
-export interface PaginatedResponse<T> {
-  data: T[];
-  total: number;
-  page: number;
-  limit: number;
-  totalPages: number;
 }
 
 // Create base query with reauth wrapper for users endpoint

@@ -1,10 +1,12 @@
 import React, { useState } from "react";
+import { useDebounce } from "@/hooks/useDebounce";
 import { useNavigate } from "react-router-dom";
+import { ADMIN_ROUTES } from "@/lib/routes";
 import DashboardLayout from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Plus, Search, Loader2, Edit, Trash, Eye } from "lucide-react";
 import { Input } from "@/components/ui/input";
-import { useGetTenantsQuery, useDeleteTenantMutation } from "@/store/api/tenantsApi";
+import { useGetTenantsQuery, useDeleteTenantMutation, TenantStatus } from "@/store/api/tenantsApi";
 import { PermissionGate } from "@/components/auth/PermissionGate";
 import { UserRole } from "@/lib/permissions";
 import {
@@ -39,7 +41,9 @@ import {
 const TenantsPage: React.FC = () => {
   const navigate = useNavigate();
   const [searchTerm, setSearchTerm] = useState("");
-  const [statusFilter, setStatusFilter] = useState<string>("");
+  // Keep the input responsive but only query once typing pauses.
+  const debouncedSearch = useDebounce(searchTerm);
+  const [statusFilter, setStatusFilter] = useState<TenantStatus | "">("");
   const [page, setPage] = useState(1);
   const limit = 20;
 
@@ -47,7 +51,7 @@ const TenantsPage: React.FC = () => {
   const filters = {
     page,
     limit,
-    ...(searchTerm && { search: searchTerm }),
+    ...(debouncedSearch && { search: debouncedSearch }),
     ...(statusFilter && { status: statusFilter }),
   };
 
@@ -62,20 +66,20 @@ const TenantsPage: React.FC = () => {
   };
 
   const handleStatusFilterChange = (value: string) => {
-    setStatusFilter(value === "all" ? "" : value);
+    setStatusFilter(value === "all" ? "" : (value as TenantStatus));
     setPage(1); // Reset to first page on filter change
   };
 
   const handleAddTenant = () => {
-    navigate("/tenants/new");
+    navigate(ADMIN_ROUTES.tenantNew);
   };
 
   const handleViewTenant = (tenantId: string) => {
-    navigate(`/tenants/${tenantId}`);
+    navigate(ADMIN_ROUTES.tenantDetail(tenantId));
   };
 
   const handleEditTenant = (tenantId: string) => {
-    navigate(`/tenants/edit/${tenantId}`);
+    navigate(ADMIN_ROUTES.tenantEdit(tenantId));
   };
 
   const handleDeleteTenant = async (tenantId: string, tenantName: string) => {
@@ -131,7 +135,7 @@ const TenantsPage: React.FC = () => {
             Gestion des locataires
           </h1>
           <PermissionGate
-            allowedRoles={[UserRole.PLATFORM_ADMIN, UserRole.ADMIN, UserRole.AGENT]}
+            route="POST /tenants"
           >
             <Button onClick={handleAddTenant}>
               <Plus className="mr-2 h-4 w-4" /> Ajouter un locataire
@@ -191,8 +195,6 @@ const TenantsPage: React.FC = () => {
                     <TableHead>Email</TableHead>
                     <TableHead>Téléphone</TableHead>
                     <TableHead>Statut</TableHead>
-                    <TableHead>Loyer</TableHead>
-                    <TableHead>Début du bail</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -210,8 +212,6 @@ const TenantsPage: React.FC = () => {
                             {tenant.status}
                           </Badge>
                         </TableCell>
-                        <TableCell>{formatCurrency(tenant.rentAmount)}</TableCell>
-                        <TableCell>{formatDate(tenant.leaseStartDate)}</TableCell>
                         <TableCell className="text-right">
                           <div className="flex justify-end gap-2">
                             <Button
@@ -222,11 +222,7 @@ const TenantsPage: React.FC = () => {
                               <Eye className="h-4 w-4" />
                             </Button>
                             <PermissionGate
-                              allowedRoles={[
-                                UserRole.PLATFORM_ADMIN,
-                                UserRole.ADMIN,
-                                UserRole.AGENT,
-                              ]}
+                              route="PATCH /tenants/:id"
                             >
                               <Button
                                 variant="outline"
@@ -237,10 +233,7 @@ const TenantsPage: React.FC = () => {
                               </Button>
                             </PermissionGate>
                             <PermissionGate
-                              allowedRoles={[
-                                UserRole.PLATFORM_ADMIN,
-                                UserRole.ADMIN,
-                              ]}
+                              route="DELETE /tenants/:id"
                             >
                               <AlertDialog>
                                 <AlertDialogTrigger asChild>

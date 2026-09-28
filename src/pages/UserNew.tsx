@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { ADMIN_ROUTES } from "@/lib/routes";
 import DashboardLayout from "@/components/layout/DashboardLayout";
 import { useCreateUserMutation } from "@/store/api/usersApi";
 import { toast } from "sonner";
@@ -67,7 +68,7 @@ const UserNew: React.FC = () => {
 
       await createUser(userData).unwrap();
       toast.success("L'utilisateur a été créé avec succès.");
-      navigate("/users");
+      navigate(ADMIN_ROUTES.users);
     } catch (error: any) {
       toast.error(
         error?.data?.message ||
@@ -82,7 +83,7 @@ const UserNew: React.FC = () => {
         <div className="flex items-center">
           <Button
             variant="ghost"
-            onClick={() => navigate("/users")}
+            onClick={() => navigate(ADMIN_ROUTES.users)}
             className="mr-2"
           >
             <ArrowLeft className="h-4 w-4 mr-1" /> Retour
@@ -198,7 +199,7 @@ const UserNew: React.FC = () => {
                 <Button
                   type="button"
                   variant="outline"
-                  onClick={() => navigate("/users")}
+                  onClick={() => navigate(ADMIN_ROUTES.users)}
                 >
                   Annuler
                 </Button>

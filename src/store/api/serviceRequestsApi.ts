@@ -1,6 +1,7 @@
 import { createApi } from '@reduxjs/toolkit/query/react';
 import { createEndpointBaseQuery } from './baseQuery';
 import type { BaseQueryFn, FetchArgs, FetchBaseQueryError } from '@reduxjs/toolkit/query/react';
+import type { PaginatedResponse } from './types';
 
 // Define types for API requests/responses based on backend entity
 export enum ServiceRequestStatus {
@@ -62,14 +63,6 @@ export interface ServiceRequestFilters {
   priority?: ServiceRequestPriority;
   tenantId?: string;
   propertyId?: string;
-}
-
-export interface PaginatedResponse<T> {
-  data: T[];
-  total: number;
-  page: number;
-  limit: number;
-  totalPages: number;
 }
 
 // Create base query with reauth wrapper for service requests endpoint

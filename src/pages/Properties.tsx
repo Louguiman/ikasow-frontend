@@ -81,11 +81,7 @@ const PropertiesPage: React.FC = () => {
               Biens Immobiliers
             </h1>
             <PermissionGate
-              allowedRoles={[
-                UserRole.PLATFORM_ADMIN,
-                UserRole.ADMIN,
-                UserRole.AGENT,
-              ]}
+              route="POST /properties"
             >
               <Button onClick={handleAddProperty}>
                 <Plus className="mr-2 h-4 w-4" /> Ajouter un bien

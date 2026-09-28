@@ -1,43 +1,15 @@
 import { fetchBaseQuery } from '@reduxjs/toolkit/query/react';
 import type { BaseQueryFn, FetchArgs, FetchBaseQueryError } from '@reduxjs/toolkit/query/react';
 import { show401Toast, showNetworkErrorToast } from '@/lib/errorHandling';
+import { isTokenValid } from './token';
 
-// Get API base URL from environment or use default
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000';
-
-/**
- * Validates if a JWT token is present and not obviously expired
- * Note: This is a basic check. Full validation happens on the backend.
- */
-const isTokenValid = (token: string | null): boolean => {
-  if (!token) return false;
-  
-  try {
-    // JWT tokens have 3 parts separated by dots
-    const parts = token.split('.');
-    if (parts.length !== 3) return false;
-    
-    // Decode the payload (second part)
-    const payload = JSON.parse(atob(parts[1]));
-    
-    // Check if token has an expiration and if it's expired
-    if (payload.exp) {
-      const expirationTime = payload.exp * 1000; // Convert to milliseconds
-      const currentTime = Date.now();
-      
-      // Token is expired
-      if (currentTime >= expirationTime) {
-        console.warn('Token has expired');
-        return false;
-      }
-    }
-    
-    return true;
-  } catch (error) {
-    console.error('Error validating token:', error);
-    return false;
-  }
-};
+// Get API base URL from environment or use default.
+// The backend mounts everything under a global `api` prefix, so the fallback must
+// include it too — without it a missing .env makes every request 404.
+//
+// Exported because a file download cannot go through `fetchBaseQuery` (it needs a
+// blob, not JSON) and it must not be a fifth copy of this string.
+export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000/api';
 
 /**
  * Base query configuration with automatic token injection and validation

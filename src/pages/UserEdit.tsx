@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
+import { ADMIN_ROUTES } from "@/lib/routes";
 import DashboardLayout from "@/components/layout/DashboardLayout";
 import {
   useGetUserByIdQuery,
@@ -95,7 +96,7 @@ const UserEdit: React.FC = () => {
 
       await updateUser({ id, data: updateData }).unwrap();
       toast.success("L'utilisateur a été mis à jour avec succès.");
-      navigate(`/users/${id}`);
+      navigate(ADMIN_ROUTES.userDetail(id));
     } catch (error: any) {
       toast.error(
         error?.data?.message ||
@@ -134,7 +135,7 @@ const UserEdit: React.FC = () => {
         <div className="flex items-center">
           <Button
             variant="ghost"
-            onClick={() => navigate(`/users/${id}`)}
+            onClick={() => navigate(ADMIN_ROUTES.userDetail(id))}
             className="mr-2"
           >
             <ArrowLeft className="h-4 w-4 mr-1" /> Retour
@@ -243,7 +244,7 @@ const UserEdit: React.FC = () => {
                 <Button
                   type="button"
                   variant="outline"
-                  onClick={() => navigate(`/users/${id}`)}
+                  onClick={() => navigate(ADMIN_ROUTES.userDetail(id))}
                 >
                   Annuler
                 </Button>

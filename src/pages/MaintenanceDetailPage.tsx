@@ -1,6 +1,7 @@
 
 import React from 'react';
 import { useParams } from 'react-router-dom';
+import { ADMIN_ROUTES } from '@/lib/routes';
 import DashboardLayout from '@/components/layout/DashboardLayout';
 import {
   useGetServiceRequestByIdQuery
@@ -40,7 +41,7 @@ const MaintenanceDetailPage = () => {
                 ? "Vous n'avez pas l'autorisation de consulter cette demande."
                 : "La demande de maintenance demandée n'existe pas ou a été supprimée."}
             </p>
-            <Button variant="outline" onClick={() => navigate('/maintenance')}>
+            <Button variant="outline" onClick={() => navigate(ADMIN_ROUTES.maintenance)}>
               <ArrowLeft className="h-4 w-4 mr-2" /> Retour à la liste
             </Button>
           </div>
@@ -52,7 +53,7 @@ const MaintenanceDetailPage = () => {
         ) : (
           <div className="text-center py-12">
             <p className="text-gray-500 italic">Aucune donnée trouvée.</p>
-            <Button variant="link" onClick={() => navigate('/maintenance')}>
+            <Button variant="link" onClick={() => navigate(ADMIN_ROUTES.maintenance)}>
               Retour à la liste
             </Button>
           </div>

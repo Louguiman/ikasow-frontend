@@ -1,6 +1,7 @@
 import { createApi } from '@reduxjs/toolkit/query/react';
 import { createEndpointBaseQuery } from './baseQuery';
 import type { BaseQueryFn, FetchArgs, FetchBaseQueryError } from '@reduxjs/toolkit/query/react';
+import type { PaginatedResponse } from './types';
 
 // Define types for API requests/responses
 export interface PropertyImage {
@@ -19,6 +20,8 @@ export interface Property {
   title: string;
   description: string;
   type: string;
+  /** `PropertyOperation` on the entity: sale | rent | lease. */
+  operationType: 'sale' | 'rent' | 'lease';
   address: string;
   city: string;
   postalCode?: string;
@@ -28,8 +31,8 @@ export interface Property {
   bedrooms: number;
   bathrooms: number;
   status: string;
-  isPublished: boolean;
   publishedAt?: string;
+  viewCount: number;
   seoTitle?: string;
   seoDescription?: string;
   seoKeywords?: string[];
@@ -68,14 +71,6 @@ export interface PropertyFilters {
   minPrice?: number;
   maxPrice?: number;
   status?: string;
-}
-
-export interface PaginatedResponse<T> {
-  data: T[];
-  total: number;
-  page: number;
-  limit: number;
-  totalPages: number;
 }
 
 // Create base query with reauth wrapper for properties endpoint

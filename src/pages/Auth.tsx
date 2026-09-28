@@ -52,35 +52,24 @@ const Auth = () => {
   // Redirect if already authenticated
   React.useEffect(() => {
     if (isAuthenticated) {
-      navigate("/dashboard");
+      navigate("/admin/dashboard");
     }
   }, [isAuthenticated, navigate]);
 
-  // Test users for demo
+  // Demo credentials offered on this page.
+  //
+  // The seeder (src/database/seeder/seeder.service.ts) creates exactly one user,
+  // so this lists that one account. It used to offer three fictional ones
+  // (admin@/agent@/accountant@ikasow.com) that no database has ever contained,
+  // so "Utiliser" filled the form with credentials that always failed to log in.
   const testUsers = [
     {
-      email: "admin@ikasow.com",
-      password: "Password123!",
-      fullName: "Admin User",
+      email: "admin@demo.com",
+      password: "password123",
+      fullName: "Administrateur Démo",
       userType: "admin",
       description: "Accès complet à toutes les fonctionnalités",
       avatar: "/avatars/admin.png"
-    },
-    {
-      email: "agent@ikasow.com",
-      password: "Password123!",
-      fullName: "Agent User",
-      userType: "agent",
-      description: "Gestion des propriétés et clients",
-      avatar: "/avatars/agent.png"
-    },
-    {
-      email: "accountant@ikasow.com",
-      password: "Password123!",
-      fullName: "Accountant User",
-      userType: "accountant",
-      description: "Gestion financière et facturation",
-      avatar: "/avatars/accountant.png"
     }
   ];
 
@@ -101,7 +90,9 @@ const Auth = () => {
 
       setUser(result.user);
       toast.success(`Bienvenue, ${result.user.firstName} ${result.user.lastName}!`);
-      navigate("/dashboard");
+      // Every admin page lives under /admin/*; "/dashboard" matches no route and
+      // falls through to NotFound.
+      navigate("/admin/dashboard");
     } catch (error: any) {
       // Error already handled by API client interceptor
       if (error.status === 401) {
@@ -129,25 +120,18 @@ const Auth = () => {
       const firstName = nameParts[0] || '';
       const lastName = nameParts.slice(1).join(' ') || nameParts[0] || '';
 
-      // Map userType to backend role
-      const roleMap: Record<string, string> = {
-        'property_manager': 'agent',
-        'owner': 'client',
-        'tenant': 'tenant'
-      };
-
+      // No role is sent: the public register endpoint always creates a TENANT and
+      // rejects a role in the body. The account is created in the caller's agency.
       const result = await register({
         email: registerEmail,
         password: registerPassword,
         firstName,
         lastName,
-        role: roleMap[userType] || 'client'
       }).unwrap();
 
-      toast.success("Inscription réussie! Vous pouvez maintenant vous connecter.");
-      setActiveTab("login");
-      setLoginEmail(registerEmail);
-      setLoginPassword(registerPassword);
+      setUser(result.user);
+      toast.success(`Bienvenue, ${result.user.firstName} ${result.user.lastName}!`);
+      navigate("/admin");
     } catch (error: any) {
       // Error already handled by API client interceptor
       if (error.status === 409) {

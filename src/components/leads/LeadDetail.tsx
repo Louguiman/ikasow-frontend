@@ -1,5 +1,6 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
+import { ADMIN_ROUTES } from '@/lib/routes';
 import {
   Card,
   CardContent,
@@ -174,7 +175,7 @@ const LeadDetail: React.FC<LeadDetailProps> = ({
                     size="sm"
                     className="w-full"
                     onClick={() =>
-                      navigate(`/clients/${lead.convertedToClientId}`)
+                      navigate(ADMIN_ROUTES.clientDetail(lead.convertedToClientId))
                     }
                   >
                     Voir le client

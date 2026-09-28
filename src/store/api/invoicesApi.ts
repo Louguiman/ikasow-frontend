@@ -1,13 +1,32 @@
 import { createApi } from '@reduxjs/toolkit/query/react';
 import { createEndpointBaseQuery } from './baseQuery';
 import type { BaseQueryFn, FetchArgs, FetchBaseQueryError } from '@reduxjs/toolkit/query/react';
+import type { PaginatedResponse } from './types';
 
 // Define types for API requests/responses
+
+/** An invoice line as stored and returned. `total` is derived on read. */
 export interface InvoiceItem {
+  id?: string;
   description: string;
   quantity: number;
   unitPrice: number;
   total: number;
+}
+
+/**
+ * An invoice line as *sent*.
+ *
+ * `InvoiceItemDto` declares only description/quantity/unitPrice, and
+ * `InvoicesService.calculateTotals` recomputes each line as
+ * `quantity * unitPrice`. The form used to post `total` per line (and
+ * `subtotal`/`total` on the invoice), which `forbidNonWhitelisted` rejects,
+ * so every invoice save was a 400.
+ */
+export interface InvoiceItemInput {
+  description: string;
+  quantity: number;
+  unitPrice: number;
 }
 
 export interface Invoice {
@@ -35,23 +54,19 @@ export interface CreateInvoiceDto {
   issueDate: string;
   dueDate: string;
   status?: string;
-  subtotal: number;
-  tax: number;
-  total: number;
+  // subtotal/total are computed server-side and are not accepted on input.
+  tax?: number;
   notes?: string;
-  items: InvoiceItem[];
+  items: InvoiceItemInput[];
 }
 
 export interface UpdateInvoiceDto {
   issueDate?: string;
   dueDate?: string;
   status?: string;
-  subtotal?: number;
   tax?: number;
-  total?: number;
-  paidDate?: string;
   notes?: string;
-  items?: InvoiceItem[];
+  items?: InvoiceItemInput[];
 }
 
 export interface InvoiceFilters {
@@ -62,14 +77,6 @@ export interface InvoiceFilters {
   clientId?: string;
   fromDate?: string;
   toDate?: string;
-}
-
-export interface PaginatedResponse<T> {
-  data: T[];
-  total: number;
-  page: number;
-  limit: number;
-  totalPages: number;
 }
 
 // Create base query with reauth wrapper for invoices endpoint

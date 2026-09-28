@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from "react";
 import { Link, useLocation } from "react-router-dom";
+import { ADMIN_ROUTES } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 import {
   Home,
@@ -19,17 +20,23 @@ import {
   Building2,
   UserCog,
   UserCheck,
+  Wallet,
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
-import { signOut } from "@/lib/auth";
 import { usePermissions } from "@/hooks/usePermissions";
-import { UserRole } from "@/lib/permissions";
+import { roleAllows, type AnyRule } from "@/lib/permissions";
 
 interface NavigationItem {
   icon: React.ReactNode;
   label: string;
   href: string;
-  allowedRoles?: UserRole[];
+  /**
+   * The backend list route this item opens, e.g. `'GET /properties'`. Omitted for a
+   * page with no role-restricted list behind it. Resolved through `PERMISSION_MATRIX`
+   * so the sidebar cannot offer a list the backend answers with 403 — which is how a
+   * tenant came to be offered the maintenance list, a route restricted to staff.
+   */
+  route?: AnyRule;
 }
 
 interface SidebarItemProps {
@@ -68,163 +75,112 @@ const getNavigationItems = (): NavigationItem[] => [
   {
     icon: <Home size={20} />,
     label: "Tableau de bord",
-    href: "/admin/dashboard",
+    href: ADMIN_ROUTES.dashboard,
     // All authenticated users can access dashboard
   },
   {
     icon: <Building size={20} />,
     label: "Biens Immobiliers",
-    href: "/admin/properties",
-    allowedRoles: [
-      UserRole.PLATFORM_ADMIN,
-      UserRole.ADMIN,
-      UserRole.AGENT,
-      UserRole.ACCOUNTANT,
-    ],
+    href: ADMIN_ROUTES.properties,
+    route: "GET /properties"
   },
   {
     icon: <Users size={20} />,
     label: "Clients",
-    href: "/admin/clients",
-    allowedRoles: [
-      UserRole.PLATFORM_ADMIN,
-      UserRole.ADMIN,
-      UserRole.AGENT,
-    ],
+    href: ADMIN_ROUTES.clients,
+    route: "GET /clients"
   },
   {
     icon: <UserPlus size={20} />,
     label: "Leads",
-    href: "/admin/leads",
-    allowedRoles: [
-      UserRole.PLATFORM_ADMIN,
-      UserRole.ADMIN,
-      UserRole.AGENT,
-    ],
+    href: ADMIN_ROUTES.leads,
+    route: "GET /leads"
   },
   {
     icon: <UserCheck size={20} />,
     label: "Locataires",
-    href: "/admin/tenants",
-    allowedRoles: [
-      UserRole.PLATFORM_ADMIN,
-      UserRole.ADMIN,
-      UserRole.AGENT,
-      UserRole.ACCOUNTANT,
-    ],
+    href: ADMIN_ROUTES.tenants,
+    route: "GET /tenants"
   },
   {
     icon: <Scroll size={20} />,
     label: "Baux",
-    href: "/admin/leases",
-    allowedRoles: [
-      UserRole.PLATFORM_ADMIN,
-      UserRole.ADMIN,
-      UserRole.AGENT,
-      UserRole.ACCOUNTANT,
-    ],
+    href: ADMIN_ROUTES.leases,
+    route: "GET /leases"
   },
   {
     icon: <CreditCard size={20} />,
     label: "Facturation",
-    href: "/admin/billing",
-    allowedRoles: [
-      UserRole.PLATFORM_ADMIN,
-      UserRole.ADMIN,
-      UserRole.ACCOUNTANT,
-      UserRole.AGENT,
-    ],
+    href: ADMIN_ROUTES.billing,
+    route: "GET /invoices"
+  },
+  {
+    icon: <Wallet size={20} />,
+    label: "Paiements",
+    href: ADMIN_ROUTES.payments,
+    route: "GET /payments"
   },
   {
     icon: <Wrench size={20} />,
     label: "Maintenance",
-    href: "/admin/maintenance",
-    allowedRoles: [
-      UserRole.PLATFORM_ADMIN,
-      UserRole.ADMIN,
-      UserRole.AGENT,
-      UserRole.TENANT,
-    ],
+    href: ADMIN_ROUTES.maintenance,
+    route: "GET /service-requests"
   },
   {
     icon: <FileText size={20} />,
     label: "Documents",
-    href: "/admin/documents",
-    allowedRoles: [
-      UserRole.PLATFORM_ADMIN,
-      UserRole.ADMIN,
-      UserRole.AGENT,
-      UserRole.ACCOUNTANT,
-    ],
+    href: ADMIN_ROUTES.documents,
+    route: "GET /documents"
   },
   {
     icon: <Calendar size={20} />,
     label: "Calendrier",
-    href: "/admin/calendar",
-    allowedRoles: [
-      UserRole.PLATFORM_ADMIN,
-      UserRole.ADMIN,
-      UserRole.AGENT,
-    ],
+    href: ADMIN_ROUTES.calendar,
+    route: "GET /calendar"
   },
   {
     icon: <UserCog size={20} />,
     label: "Utilisateurs",
-    href: "/admin/users",
-    allowedRoles: [
-      UserRole.PLATFORM_ADMIN,
-      UserRole.ADMIN,
-    ],
+    href: ADMIN_ROUTES.users,
+    route: "GET /users"
+  },
+  {
+    icon: <Users size={20} />,
+    label: "Agents",
+    href: ADMIN_ROUTES.agents,
+    route: "GET /users"
   },
   {
     icon: <Building2 size={20} />,
     label: "Agences",
-    href: "/admin/agencies",
-    allowedRoles: [
-      UserRole.PLATFORM_ADMIN,
-    ],
+    href: ADMIN_ROUTES.agencies,
+    route: "GET /agencies"
   },
   {
     icon: <Sparkles size={20} />,
     label: "Abonnement",
-    href: "/admin/subscription",
-    allowedRoles: [
-      UserRole.PLATFORM_ADMIN,
-      UserRole.ADMIN,
-    ],
+    href: ADMIN_ROUTES.subscription,
+    route: "GET /subscription"
   },
 ];
 
 const Sidebar: React.FC = () => {
   const location = useLocation();
   const [collapsed, setCollapsed] = useState(false);
-  const { isAuthenticated, userType } = useAuth();
+  const { isAuthenticated, userType, logout } = useAuth();
   const { userRole } = usePermissions();
 
   const isActive = (path: string) => location.pathname === path;
 
-  const handleSignOut = async () => {
-    await signOut();
+  const handleSignOut = () => {
+    logout();
   };
 
   // Filter navigation items based on user role
   const filteredNavigationItems = useMemo(() => {
     const allItems = getNavigationItems();
 
-    if (!userRole) {
-      // If no role, show only items without role restrictions
-      return allItems.filter(item => !item.allowedRoles);
-    }
-
-    return allItems.filter(item => {
-      // If no role restriction, show to everyone
-      if (!item.allowedRoles || item.allowedRoles.length === 0) {
-        return true;
-      }
-
-      // Check if user's role is in the allowed roles
-      return item.allowedRoles.includes(userRole as UserRole);
-    });
+    return allItems.filter(item => !item.route || roleAllows(userRole, item.route));
   }, [userRole]);
 
   return (
@@ -236,7 +192,7 @@ const Sidebar: React.FC = () => {
     >
       <div className="p-4 flex justify-between items-center border-b border-sidebar-border">
         {!collapsed && (
-          <Link to="/dashboard" className="text-xl font-bold text-sidebar-foreground hover:opacity-80 transition-opacity">
+          <Link to={ADMIN_ROUTES.dashboard} className="text-xl font-bold text-sidebar-foreground hover:opacity-80 transition-opacity">
             IKASOW
           </Link>
         )}
@@ -265,8 +221,8 @@ const Sidebar: React.FC = () => {
         <SidebarItem
           icon={<Settings size={20} />}
           label="Paramètres"
-          href="/settings"
-          active={isActive("/settings")}
+          href={ADMIN_ROUTES.settings}
+          active={isActive(ADMIN_ROUTES.settings)}
           collapsed={collapsed}
         />
 

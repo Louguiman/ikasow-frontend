@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { useDebounce } from "@/hooks/useDebounce";
 import DashboardLayout from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import {
@@ -24,72 +25,105 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Loader2, Plus, FileText, Search, User, Home } from "lucide-react";
+import { Loader2, Plus, FileText, Search, Home } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { useNavigate } from "react-router-dom";
-import { useGetTenantsQuery } from "@/store/api/tenantsApi";
+import { ADMIN_ROUTES } from "@/lib/routes";
+import {
+  useGetLeasesQuery,
+  LEASE_STATUS_LABELS,
+  type LeaseStatus,
+} from "@/store/api/leasesApi";
 import { PermissionGate } from "@/components/auth/PermissionGate";
 import { UserRole } from "@/lib/permissions";
 
+/**
+ * Lists leases, not tenants.
+ *
+ * This page used to call `useGetTenantsQuery` and read `leaseStartDate` /
+ * `leaseEndDate` / `monthlyRent` / `depositAmount` off the tenant, filtering on
+ * `TenantStatus`. Those columns are gone (`1764366900000-AddLeasesAndDropTenantLeaseColumns`)
+ * and the filter was a `TenantStatus`, not a lease state at all. A tenant has one
+ * row, so a renewal overwrote the contract it replaced and this page could not
+ * show a history even in principle.
+ *
+ * Pagination reads `total` from the envelope. The old `limit: 100` with no pager
+ * silently truncated at 100 with nothing to indicate it.
+ */
 const Leases = () => {
   const navigate = useNavigate();
-  const [statusFilter, setStatusFilter] = useState<string>("");
+  const [page, setPage] = useState(1);
+  const [statusFilter, setStatusFilter] = useState<LeaseStatus | "">("");
+  // "all" is a display-only option: passing it through as `status=all` is a 400
+  // now that the API validates the parameter. Empty means "no status filter".
+  const handleStatusFilterChange = (value: string) => {
+    setStatusFilter(value === "all" ? "" : (value as LeaseStatus));
+    setPage(1);
+  };
   const [searchTerm, setSearchTerm] = useState("");
+  // Keep the input responsive but only query once typing pauses.
+  const debouncedSearch = useDebounce(searchTerm);
 
-  const {
-    data: tenantsData,
-    isLoading,
-    error,
-  } = useGetTenantsQuery({
-    page: 1,
-    limit: 100,
+  const { data, isLoading, error } = useGetLeasesQuery({
+    page,
+    limit: 20,
     ...(statusFilter && { status: statusFilter }),
-    ...(searchTerm && { search: searchTerm }),
+    ...(debouncedSearch && { search: debouncedSearch }),
   });
 
-  const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat("fr-FR", {
+  // Changing the search re-runs the query, so the pager must not sit on a page
+  // number the new result set may not have.
+  const handleSearchChange = (value: string) => {
+    setSearchTerm(value);
+    setPage(1);
+  };
+
+  const formatCurrency = (amount: number | string) =>
+    new Intl.NumberFormat("fr-FR", {
       style: "currency",
       currency: "EUR",
-    }).format(amount);
-  };
+    }).format(Number(amount));
 
-  const formatDate = (dateString?: string) => {
-    if (!dateString) return "N/A";
-    const date = new Date(dateString);
-    return new Intl.DateTimeFormat("fr-FR", {
-      day: "2-digit",
-      month: "2-digit",
-      year: "numeric",
-    }).format(date);
-  };
+  // A `date` column has no time and no zone; slice rather than `new Date(...)`,
+  // which would shift the day for anyone west of UTC.
+  const formatDate = (value?: string) => (value ? value.slice(0, 10) : "-");
 
-  const getStatusColor = (status: string) => {
-    switch (status.toLowerCase()) {
+  const getStatusBadgeClass = (status: LeaseStatus) => {
+    switch (status) {
       case "active":
-      case "actif":
         return "bg-green-100 text-green-800";
-      case "pending":
-      case "en attente":
-        return "bg-amber-100 text-amber-800";
+      case "draft":
+        return "bg-yellow-100 text-yellow-800";
       case "terminated":
-      case "résilié":
         return "bg-red-100 text-red-800";
+      case "expired":
+        return "bg-gray-100 text-gray-800";
       default:
         return "bg-gray-100 text-gray-800";
     }
   };
 
+  const leases = data?.data ?? [];
+  const total = data?.total ?? 0;
+  const totalPages = data?.totalPages ?? 1;
+
   return (
     <DashboardLayout>
       <div className="space-y-6">
-        <div className="flex items-center justify-between">
-          <h1 className="text-2xl font-bold tracking-tight">
-            Contrats de Location (Baux)
-          </h1>
-          <PermissionGate allowedRoles={[UserRole.PLATFORM_ADMIN, UserRole.ADMIN, UserRole.AGENT]}>
-            <Button onClick={() => navigate("/tenants/new")}>
-              <Plus className="mr-2 h-4 w-4" /> Nouveau Contrat
+        <div className="flex justify-between items-center">
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight">Baux</h1>
+            <p className="text-sm text-gray-500">
+              Un bail par contrat signé. Un renouvellement en ajoute un nouveau,
+              il n&apos;écrase pas le précédent.
+            </p>
+          </div>
+          <PermissionGate
+            route="POST /leases"
+          >
+            <Button onClick={() => navigate(ADMIN_ROUTES.leaseNew())}>
+              <Plus className="mr-2 h-4 w-4" />
+              Nouveau bail
             </Button>
           </PermissionGate>
         </div>
@@ -98,137 +132,123 @@ const Leases = () => {
           <CardHeader>
             <CardTitle>Liste des baux</CardTitle>
             <CardDescription>
-              Vue d'ensemble des contrats de location actifs et archivés.
+              {total} bail{total > 1 ? "s" : ""}
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
-              <div className="relative w-full sm:w-64">
-                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
-                <Input
-                  placeholder="Rechercher par nom ou bien..."
-                  className="pl-10"
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                />
+            <div className="flex flex-col sm:flex-row gap-4 mb-6">
+              <div className="flex-1">
+                <div className="relative">
+                  <Search className="absolute left-2 top-2.5 h-4 w-4 text-gray-400" />
+                  <Input
+                    placeholder="Rechercher un locataire..."
+                    className="pl-8"
+                    value={searchTerm}
+                    onChange={(e) => handleSearchChange(e.target.value)}
+                  />
+                </div>
               </div>
-              <Select
-                value={statusFilter}
-                onValueChange={setStatusFilter}
-              >
-                <SelectTrigger className="w-full sm:w-48">
-                  <SelectValue placeholder="Filtrer par statut" />
+              <Select value={statusFilter || "all"} onValueChange={handleStatusFilterChange}>
+                <SelectTrigger className="w-full sm:w-56">
+                  <SelectValue placeholder="Tous les statuts" />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">Tous les statuts</SelectItem>
-                  <SelectItem value="active">Actif</SelectItem>
-                  <SelectItem value="pending">En attente</SelectItem>
-                  <SelectItem value="terminated">Résilié</SelectItem>
+                  {(Object.keys(LEASE_STATUS_LABELS) as LeaseStatus[]).map((status) => (
+                    <SelectItem key={status} value={status}>
+                      {LEASE_STATUS_LABELS[status]}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>
 
             {isLoading ? (
-              <div className="flex justify-center items-center py-12">
-                <Loader2 className="h-8 w-8 animate-spin text-ikasow-blue" />
-                <span className="ml-2 text-ikasow-blue">
-                  Chargement des baux...
-                </span>
+              <div className="flex justify-center items-center py-8">
+                <Loader2 className="h-6 w-6 animate-spin text-ikasow-blue" />
               </div>
             ) : error ? (
-              <div className="bg-red-50 text-red-700 p-4 rounded-md">
-                Une erreur est survenue lors du chargement des contrats.
-                Veuillez réessayer ultérieurement.
+              <div className="text-center py-8 text-red-600">
+                Erreur lors du chargement des baux.
               </div>
-            ) : tenantsData?.data && tenantsData.data.length > 0 ? (
-              <div className="rounded-md border overflow-hidden">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Bien / Locataire</TableHead>
-                      <TableHead>Période</TableHead>
-                      <TableHead>Loyer</TableHead>
-                      <TableHead>Dépôt</TableHead>
-                      <TableHead>Statut</TableHead>
-                      <TableHead className="text-right">Actions</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {tenantsData.data.map((tenant) => (
-                      <TableRow
-                        key={tenant.id}
-                        className="cursor-pointer hover:bg-gray-50"
-                        onClick={() => navigate(`/tenants/${tenant.id}`)}
-                      >
-                        <TableCell>
-                          <div className="flex flex-col">
-                            <span className="font-medium flex items-center">
-                              <Home className="h-3 w-3 mr-1 text-gray-400" />
-                              {tenant.property?.title || "Propriété non spécifiée"}
-                            </span>
-                            <span className="text-sm text-gray-500 flex items-center mt-1">
-                              <User className="h-3 w-3 mr-1 text-gray-400" />
-                              {tenant.firstName} {tenant.lastName}
-                            </span>
-                          </div>
-                        </TableCell>
-                        <TableCell>
-                          <div className="text-sm">
-                            {formatDate(tenant.leaseStartDate)} - {formatDate(tenant.leaseEndDate)}
-                          </div>
-                        </TableCell>
-                        <TableCell>
-                          <div className="font-medium">
-                            {formatCurrency(tenant.rentAmount)}
-                          </div>
-                        </TableCell>
-                        <TableCell>
-                          <div className="text-sm text-gray-500">
-                            {formatCurrency(tenant.depositAmount)}
-                          </div>
-                        </TableCell>
-                        <TableCell>
-                          <Badge className={getStatusColor(tenant.status)}>
-                            {tenant.status}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              navigate(`/tenants/${tenant.id}`);
-                            }}
-                          >
-                            <FileText className="h-4 w-4 mr-2" />
-                            Détails
-                          </Button>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
+            ) : leases.length === 0 ? (
+              <div className="text-center py-8 text-gray-500">
+                <FileText className="mx-auto h-8 w-8 mb-2 text-gray-400" />
+                Aucun bail trouvé.
               </div>
             ) : (
-              <div className="flex flex-col items-center justify-center py-12 text-center">
-                <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mb-4">
-                  <FileText className="h-8 w-8 text-gray-400" />
-                </div>
-                <h3 className="text-lg font-medium text-gray-900">
-                  Aucun contrat trouvé
-                </h3>
-                <p className="mt-1 text-sm text-gray-500">
-                  Commencez par créer un nouveau locataire avec les détails du bail.
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Locataire</TableHead>
+                    <TableHead>Bien</TableHead>
+                    <TableHead>Période</TableHead>
+                    <TableHead>Loyer</TableHead>
+                    <TableHead>Dépôt</TableHead>
+                    <TableHead>Statut</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {leases.map((lease) => (
+                    <TableRow
+                      key={lease.id}
+                      className="cursor-pointer"
+                      onClick={() => navigate(ADMIN_ROUTES.leaseDetail(lease.id))}
+                    >
+                      <TableCell className="font-medium">
+                        {lease.tenant
+                          ? `${lease.tenant.firstName} ${lease.tenant.lastName}`
+                          : "—"}
+                      </TableCell>
+                      <TableCell>
+                        {lease.property?.title ? (
+                          <span className="flex items-center gap-1">
+                            <Home className="h-3 w-3 text-gray-400" />
+                            {lease.property.title}
+                          </span>
+                        ) : (
+                          "—"
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        {formatDate(lease.startDate)} - {formatDate(lease.endDate)}
+                      </TableCell>
+                      <TableCell>{formatCurrency(lease.monthlyRent)}</TableCell>
+                      <TableCell>{formatCurrency(lease.depositAmount)}</TableCell>
+                      <TableCell>
+                        <Badge className={getStatusBadgeClass(lease.status)}>
+                          {LEASE_STATUS_LABELS[lease.status]}
+                        </Badge>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+
+            {totalPages > 1 && (
+              <div className="flex items-center justify-between mt-4">
+                <p className="text-sm text-gray-500">
+                  Page {data?.page ?? page} sur {totalPages}
                 </p>
-                <PermissionGate allowedRoles={[UserRole.PLATFORM_ADMIN, UserRole.ADMIN, UserRole.AGENT]}>
+                <div className="flex gap-2">
                   <Button
-                    className="mt-4"
-                    onClick={() => navigate("/tenants/new")}
+                    variant="outline"
+                    size="sm"
+                    disabled={page <= 1}
+                    onClick={() => setPage((p) => p - 1)}
                   >
-                    <Plus className="mr-2 h-4 w-4" /> Créer un contrat
+                    Précédent
                   </Button>
-                </PermissionGate>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={page >= totalPages}
+                    onClick={() => setPage((p) => p + 1)}
+                  >
+                    Suivant
+                  </Button>
+                </div>
               </div>
             )}
           </CardContent>

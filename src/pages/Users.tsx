@@ -1,5 +1,7 @@
 import React, { useState } from "react";
+import { useDebounce } from "@/hooks/useDebounce";
 import { useNavigate } from "react-router-dom";
+import { ADMIN_ROUTES } from "@/lib/routes";
 import DashboardLayout from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Plus, Search, Loader2, Edit, Trash } from "lucide-react";
@@ -32,12 +34,14 @@ import { toast } from "sonner";
 const UsersPage: React.FC = () => {
   const navigate = useNavigate();
   const [searchTerm, setSearchTerm] = useState("");
+  // Keep the input responsive but only query once typing pauses.
+  const debouncedSearch = useDebounce(searchTerm);
 
   // Build filters object for RTK Query
   const filters = {
     page: 1,
     limit: 50,
-    ...(searchTerm && { search: searchTerm }),
+    ...(debouncedSearch && { search: debouncedSearch }),
   };
 
   // Use RTK Query to fetch users
@@ -50,11 +54,11 @@ const UsersPage: React.FC = () => {
   };
 
   const handleAddUser = () => {
-    navigate("/users/new");
+    navigate(ADMIN_ROUTES.userNew);
   };
 
   const handleEditUser = (userId: string) => {
-    navigate(`/users/edit/${userId}`);
+    navigate(ADMIN_ROUTES.userEdit(userId));
   };
 
   const handleDeleteUser = async (userId: string, userName: string) => {
@@ -112,7 +116,7 @@ const UsersPage: React.FC = () => {
             Gestion des utilisateurs
           </h1>
           <PermissionGate
-            allowedRoles={[UserRole.PLATFORM_ADMIN, UserRole.ADMIN]}
+            route="POST /users"
           >
             <Button onClick={handleAddUser}>
               <Plus className="mr-2 h-4 w-4" /> Ajouter un utilisateur
@@ -179,10 +183,7 @@ const UsersPage: React.FC = () => {
                       <TableCell className="text-right">
                         <div className="flex justify-end gap-2">
                           <PermissionGate
-                            allowedRoles={[
-                              UserRole.PLATFORM_ADMIN,
-                              UserRole.ADMIN,
-                            ]}
+                            route="PATCH /users/:id"
                           >
                             <Button
                               variant="outline"
@@ -193,10 +194,7 @@ const UsersPage: React.FC = () => {
                             </Button>
                           </PermissionGate>
                           <PermissionGate
-                            allowedRoles={[
-                              UserRole.PLATFORM_ADMIN,
-                              UserRole.ADMIN,
-                            ]}
+                            route="DELETE /users/:id"
                           >
                             <AlertDialog>
                               <AlertDialogTrigger asChild>

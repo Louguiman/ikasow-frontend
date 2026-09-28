@@ -1,10 +1,10 @@
 import React, { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
+import { ADMIN_ROUTES } from "@/lib/routes";
 import DashboardLayout from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Select,
@@ -16,6 +16,8 @@ import {
 import { toast } from "sonner";
 import { ArrowLeft, Save, Loader2 } from "lucide-react";
 import {
+  PaymentFrequency,
+  TenantStatus,
   useGetTenantByIdQuery,
   useUpdateTenantMutation,
   UpdateTenantDto,
@@ -36,12 +38,8 @@ const TenantEditPage: React.FC = () => {
     email: "",
     phone: "",
     propertyId: "",
-    leaseStartDate: "",
-    leaseEndDate: "",
-    rentAmount: 0,
-    depositAmount: 0,
-    status: "active",
-    notes: "",
+    paymentFrequency: "monthly" as PaymentFrequency,
+    status: "active" as TenantStatus,
   });
 
   useEffect(() => {
@@ -52,12 +50,8 @@ const TenantEditPage: React.FC = () => {
         email: tenant.email,
         phone: tenant.phone || "",
         propertyId: tenant.propertyId || "",
-        leaseStartDate: tenant.leaseStartDate || "",
-        leaseEndDate: tenant.leaseEndDate || "",
-        rentAmount: tenant.rentAmount || 0,
-        depositAmount: tenant.depositAmount || 0,
+        paymentFrequency: tenant.paymentFrequency || "monthly",
         status: tenant.status,
-        notes: tenant.notes || "",
       });
     }
   }, [tenant]);
@@ -67,11 +61,6 @@ const TenantEditPage: React.FC = () => {
   ) => {
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
-  };
-
-  const handleNumberChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const { name, value } = e.target;
-    setFormData((prev) => ({ ...prev, [name]: parseFloat(value) || 0 }));
   };
 
   const handleSelectChange = (name: string, value: string) => {
@@ -86,7 +75,7 @@ const TenantEditPage: React.FC = () => {
     try {
       await updateTenant({ id, data: formData }).unwrap();
       toast.success("Le locataire a été mis à jour avec succès.");
-      navigate(`/tenants/${id}`);
+      navigate(ADMIN_ROUTES.tenantDetail(id));
     } catch (error) {
       if (error && typeof error === 'object' && 'status' in error && error.status === 403) {
         toast.error("Vous n'avez pas les permissions nécessaires pour modifier ce locataire.");
@@ -97,7 +86,7 @@ const TenantEditPage: React.FC = () => {
   };
 
   const handleBack = () => {
-    navigate(`/tenants/${id}`);
+    navigate(ADMIN_ROUTES.tenantDetail(id));
   };
 
   if (isLoadingTenant) {
@@ -197,7 +186,6 @@ const TenantEditPage: React.FC = () => {
                       <SelectValue placeholder="Sélectionner une propriété" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="">Aucune propriété</SelectItem>
                       {propertiesData?.data?.map((property) => (
                         <SelectItem key={property.id} value={property.id}>
                           {property.title}
@@ -226,63 +214,31 @@ const TenantEditPage: React.FC = () => {
                   </Select>
                 </div>
 
-                <div className="space-y-2">
-                  <Label htmlFor="leaseStartDate">Début du bail</Label>
-                  <Input
-                    id="leaseStartDate"
-                    name="leaseStartDate"
-                    type="date"
-                    value={formData.leaseStartDate}
-                    onChange={handleChange}
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="leaseEndDate">Fin du bail</Label>
-                  <Input
-                    id="leaseEndDate"
-                    name="leaseEndDate"
-                    type="date"
-                    value={formData.leaseEndDate}
-                    onChange={handleChange}
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="rentAmount">Loyer mensuel (€)</Label>
-                  <Input
-                    id="rentAmount"
-                    name="rentAmount"
-                    type="number"
-                    step="0.01"
-                    value={formData.rentAmount}
-                    onChange={handleNumberChange}
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="depositAmount">Dépôt de garantie (€)</Label>
-                  <Input
-                    id="depositAmount"
-                    name="depositAmount"
-                    type="number"
-                    step="0.01"
-                    value={formData.depositAmount}
-                    onChange={handleNumberChange}
-                  />
-                </div>
+                {/*
+                  Les conditions de bail ne sont plus modifiées ici : elles
+                  appartiennent à `leases`. Le bouton « Bail » ci-dessus mène au
+                  bail en cours, et « Nouveau bail » en enregistre un second sans
+                  écraser le précédent.
+                */}
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="notes">Notes</Label>
-                <Textarea
-                  id="notes"
-                  name="notes"
-                  value={formData.notes}
-                  onChange={handleChange}
-                  rows={4}
-                  placeholder="Notes additionnelles..."
-                />
+                <Label htmlFor="paymentFrequency">Fréquence de paiement</Label>
+                <Select
+                  value={formData.paymentFrequency}
+                  onValueChange={(value) =>
+                    handleSelectChange("paymentFrequency", value)
+                  }
+                >
+                  <SelectTrigger id="paymentFrequency">
+                    <SelectValue placeholder="Sélectionner" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="monthly">Mensuel</SelectItem>
+                    <SelectItem value="quarterly">Trimestriel</SelectItem>
+                    <SelectItem value="yearly">Annuel</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
 
               <div className="flex justify-end gap-2 pt-4">

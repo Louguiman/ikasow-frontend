@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { ADMIN_ROUTES } from '@/lib/routes';
 import DashboardLayout from '@/components/layout/DashboardLayout';
 import { useGetServiceRequestsQuery } from '@/store/api/serviceRequestsApi';
 import MaintenanceRequestList from '@/components/maintenance/MaintenanceRequestList';
@@ -30,7 +31,7 @@ const Maintenance = () => {
             </p>
           </div>
           <Button
-            onClick={() => navigate('/maintenance/new')}
+            onClick={() => navigate(ADMIN_ROUTES.maintenanceNew)}
             size="lg"
             className="bg-ikasow-blue hover:bg-ikasow-blue/90"
           >

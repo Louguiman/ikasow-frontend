@@ -1,9 +1,15 @@
 import React from "react";
 import { useParams, useNavigate } from "react-router-dom";
+import { ADMIN_ROUTES } from "@/lib/routes";
 import DashboardLayout from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Edit, Loader2, Mail, Phone, Calendar, DollarSign, Home } from "lucide-react";
+import { ArrowLeft, Edit, Loader2, Mail, Phone, Calendar, DollarSign, Home, Eye } from "lucide-react";
 import { useGetTenantByIdQuery, useGetTenantPaymentsQuery } from "@/store/api/tenantsApi";
+import {
+  useGetTenantCurrentLeaseQuery,
+  useGetTenantLeasesQuery,
+  LEASE_STATUS_LABELS,
+} from "@/store/api/leasesApi";
 import { PermissionGate } from "@/components/auth/PermissionGate";
 import { UserRole } from "@/lib/permissions";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -23,13 +29,20 @@ const TenantDetailPage: React.FC = () => {
 
   const { data: tenant, isLoading, error } = useGetTenantByIdQuery(id || "");
   const { data: payments, isLoading: isLoadingPayments } = useGetTenantPaymentsQuery(id || "");
+  // The four contract fields left `tenants` with their columns, so the terms are
+  // read from `leases` now: the one in force for the detail card, and the whole
+  // history for the table under it.
+  const { data: currentLease, isLoading: isLoadingLease } =
+    useGetTenantCurrentLeaseQuery(id || "");
+  const { data: leaseHistory, isLoading: isLoadingLeaseHistory } =
+    useGetTenantLeasesQuery(id || "");
 
   const handleEdit = () => {
-    navigate(`/tenants/edit/${id}`);
+    navigate(ADMIN_ROUTES.tenantEdit(id));
   };
 
   const handleBack = () => {
-    navigate("/tenants");
+    navigate(ADMIN_ROUTES.tenants);
   };
 
   const getStatusBadgeColor = (status: string) => {
@@ -126,11 +139,7 @@ const TenantDetailPage: React.FC = () => {
             </Badge>
           </div>
           <PermissionGate
-            allowedRoles={[
-              UserRole.PLATFORM_ADMIN,
-              UserRole.ADMIN,
-              UserRole.AGENT,
-            ]}
+            route="PATCH /tenants/:id"
           >
             <Button onClick={handleEdit}>
               <Edit className="mr-2 h-4 w-4" />
@@ -164,55 +173,130 @@ const TenantDetailPage: React.FC = () => {
             </CardContent>
           </Card>
 
-          {/* Lease Information */}
+          {/* Lease in force. A tenant with no lease is a real state, so it says
+              so rather than rendering four zeros. */}
           <Card>
             <CardHeader>
-              <CardTitle>Informations du bail</CardTitle>
+              <CardTitle>Bail en cours</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="flex items-center gap-3">
-                <Calendar className="h-5 w-5 text-gray-500" />
-                <div>
-                  <p className="text-sm text-gray-500">Début du bail</p>
-                  <p className="font-medium">{formatDate(tenant.leaseStartDate)}</p>
+              {isLoadingLease ? (
+                <div className="flex items-center py-4">
+                  <Loader2 className="h-5 w-5 animate-spin text-ikasow-blue" />
                 </div>
-              </div>
-              <div className="flex items-center gap-3">
-                <Calendar className="h-5 w-5 text-gray-500" />
-                <div>
-                  <p className="text-sm text-gray-500">Fin du bail</p>
-                  <p className="font-medium">{formatDate(tenant.leaseEndDate)}</p>
-                </div>
-              </div>
-              <div className="flex items-center gap-3">
-                <DollarSign className="h-5 w-5 text-gray-500" />
-                <div>
-                  <p className="text-sm text-gray-500">Loyer mensuel</p>
-                  <p className="font-medium">{formatCurrency(tenant.rentAmount)}</p>
-                </div>
-              </div>
-              <div className="flex items-center gap-3">
-                <DollarSign className="h-5 w-5 text-gray-500" />
-                <div>
-                  <p className="text-sm text-gray-500">Dépôt de garantie</p>
-                  <p className="font-medium">{formatCurrency(tenant.depositAmount)}</p>
-                </div>
+              ) : currentLease ? (
+                <>
+                  <div className="flex items-center gap-3">
+                    <Calendar className="h-5 w-5 text-gray-500" />
+                    <div>
+                      <p className="text-sm text-gray-500">Période</p>
+                      <p className="font-medium">
+                        {formatDate(currentLease.startDate)} -{" "}
+                        {formatDate(currentLease.endDate)}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <DollarSign className="h-5 w-5 text-gray-500" />
+                    <div>
+                      <p className="text-sm text-gray-500">Loyer mensuel</p>
+                      <p className="font-medium">
+                        {formatCurrency(Number(currentLease.monthlyRent))}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <DollarSign className="h-5 w-5 text-gray-500" />
+                    <div>
+                      <p className="text-sm text-gray-500">Dépôt de garantie</p>
+                      <p className="font-medium">
+                        {formatCurrency(Number(currentLease.depositAmount))}
+                      </p>
+                    </div>
+                  </div>
+                </>
+              ) : (
+                <p className="text-sm text-gray-500">
+                  Aucun bail en cours pour ce locataire.
+                </p>
+              )}
+              <div className="flex gap-2 pt-2">
+                {currentLease && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => navigate(ADMIN_ROUTES.leaseDetail(currentLease.id))}
+                  >
+                    Voir le bail
+                  </Button>
+                )}
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => navigate(ADMIN_ROUTES.leaseNew(id))}
+                >
+                  Nouveau bail
+                </Button>
               </div>
             </CardContent>
           </Card>
         </div>
 
-        {/* Notes */}
-        {tenant.notes && (
-          <Card>
-            <CardHeader>
-              <CardTitle>Notes</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-gray-700 whitespace-pre-wrap">{tenant.notes}</p>
-            </CardContent>
-          </Card>
-        )}
+        {/* Full contract history. This is the thing the old tenant columns could
+            not show: a renewal adds a lease, it does not replace one. */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Historique des baux</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {isLoadingLeaseHistory ? (
+              <div className="flex justify-center items-center py-8">
+                <Loader2 className="h-6 w-6 animate-spin text-ikasow-blue" />
+              </div>
+            ) : leaseHistory && leaseHistory.length > 0 ? (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Période</TableHead>
+                    <TableHead>Statut</TableHead>
+                    <TableHead>Loyer</TableHead>
+                    <TableHead>Dépôt</TableHead>
+                    <TableHead className="text-right">Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {leaseHistory.map((lease) => (
+                    <TableRow key={lease.id}>
+                      <TableCell>
+                        {formatDate(lease.startDate)} - {formatDate(lease.endDate)}
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant="secondary">
+                          {LEASE_STATUS_LABELS[lease.status]}
+                        </Badge>
+                      </TableCell>
+                      <TableCell>{formatCurrency(Number(lease.monthlyRent))}</TableCell>
+                      <TableCell>{formatCurrency(Number(lease.depositAmount))}</TableCell>
+                      <TableCell className="text-right">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => navigate(ADMIN_ROUTES.leaseDetail(lease.id))}
+                        >
+                          <Eye className="h-4 w-4" />
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            ) : (
+              <p className="text-sm text-gray-500 py-4">
+                Aucun bail enregistré pour ce locataire.
+              </p>
+            )}
+          </CardContent>
+        </Card>
 
         {/* Payment History */}
         <Card>
