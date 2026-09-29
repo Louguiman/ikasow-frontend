@@ -1,32 +1,35 @@
-
 import React from 'react';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Check, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { subscriptionPlans } from "@/lib/subscriptionPlans";
-import { useAuth } from '@/contexts/AuthContext';
+import { PermissionGate } from "@/components/auth/PermissionGate";
+import type { SubscriptionPlan } from "@/store/api/subscriptionApi";
 
-interface SubscriptionPlanProps {
+interface SubscriptionPlansProps {
   onSelectPlan: (planId: string) => void;
   currentPlan?: string;
+  /**
+   * The catalogue from `GET /subscription/plans`, injected so this card can stay
+   * presentational. It used to import a static list from `src/lib/subscriptionPlans.ts`
+   * that pre-dated the module; the backend now owns the prices and features.
+   */
+  plans: SubscriptionPlan[];
 }
 
-const SubscriptionPlans: React.FC<SubscriptionPlanProps> = ({ 
+const SubscriptionPlans: React.FC<SubscriptionPlansProps> = ({
   onSelectPlan,
-  currentPlan
+  currentPlan,
+  plans,
 }) => {
-  const { userType } = useAuth();
-  
-  const handleSelectPlan = (planId: string) => {
-    onSelectPlan(planId);
-  };
-  
+  const formatPrice = (price: SubscriptionPlan["price"]) =>
+    Number(price).toFixed(2).replace(/\.00$/, "");
+
   return (
     <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-6">
-      {subscriptionPlans.map((plan) => (
-        <Card 
-          key={plan.id} 
+      {plans.map((plan) => (
+        <Card
+          key={plan.id}
           className={`flex flex-col ${currentPlan === plan.id ? 'border-primary shadow-lg' : ''}`}
         >
           <CardHeader>
@@ -42,17 +45,17 @@ const SubscriptionPlans: React.FC<SubscriptionPlanProps> = ({
               )}
             </div>
           </CardHeader>
-          
+
           <CardContent className="flex-grow">
             <div className="mb-4">
-              <span className="text-3xl font-bold">{plan.price}</span>
-              <span className="text-sm text-muted-foreground">€/mois</span>
+              <span className="text-3xl font-bold">{formatPrice(plan.price)}</span>
+              <span className="text-sm text-muted-foreground"> {plan.currency}/mois</span>
             </div>
-            
+
             <div className="space-y-2">
               <h4 className="font-medium">Inclus:</h4>
               <ul className="space-y-2">
-                {plan.features.map((feature, i) => (
+                {(plan.features ?? []).map((feature, i) => (
                   <li key={i} className="flex items-start">
                     <Check className="h-5 w-5 text-green-500 mr-2 flex-shrink-0" />
                     <span>{feature}</span>
@@ -60,12 +63,12 @@ const SubscriptionPlans: React.FC<SubscriptionPlanProps> = ({
                 ))}
               </ul>
             </div>
-            
-            {plan.limitations.length > 0 && (
+
+            {(plan.limitations ?? []).length > 0 && (
               <div className="space-y-2 mt-4">
                 <h4 className="font-medium">Limitations:</h4>
                 <ul className="space-y-2">
-                  {plan.limitations.map((limitation, i) => (
+                  {(plan.limitations ?? []).map((limitation, i) => (
                     <li key={i} className="flex items-start">
                       <X className="h-5 w-5 text-red-500 mr-2 flex-shrink-0" />
                       <span>{limitation}</span>
@@ -75,17 +78,19 @@ const SubscriptionPlans: React.FC<SubscriptionPlanProps> = ({
               </div>
             )}
           </CardContent>
-          
+
           <CardFooter>
-            <Button 
-              onClick={() => handleSelectPlan(plan.id)} 
-              className="w-full"
-              variant={currentPlan === plan.id ? "outline" : "default"}
-              disabled={currentPlan === plan.id || 
-                (userType !== 'admin' && userType !== 'property_manager')}
-            >
-              {currentPlan === plan.id ? 'Plan actuel' : 'Sélectionner'}
-            </Button>
+            {/* Changing the plan is `PATCH /subscription`, an admin-only route. */}
+            <PermissionGate route="PATCH /subscription">
+              <Button
+                onClick={() => onSelectPlan(plan.id)}
+                className="w-full"
+                variant={currentPlan === plan.id ? "outline" : "default"}
+                disabled={currentPlan === plan.id}
+              >
+                {currentPlan === plan.id ? 'Plan actuel' : 'Sélectionner'}
+              </Button>
+            </PermissionGate>
           </CardFooter>
         </Card>
       ))}

@@ -98,6 +98,40 @@ export const PERMISSION_MATRIX = {
   'PATCH /leases/:id/activate': [UserRole.ADMIN, UserRole.AGENT],
   'PATCH /leases/:id/terminate': [UserRole.ADMIN, UserRole.AGENT],
 
+  // Mandates. The same split as leases — a mandate is a contract, so the
+  // accountant reads but does not write, and the cancel route is a dedicated
+  // transition rather than a PATCH that could flip a signed contract.
+  'GET /mandates': [UserRole.ADMIN, UserRole.ACCOUNTANT, UserRole.AGENT],
+  'POST /mandates': [UserRole.ADMIN, UserRole.AGENT],
+  'GET /mandates/expire': [UserRole.ADMIN, UserRole.ACCOUNTANT],
+  'GET /mandates/:id': [UserRole.ADMIN, UserRole.ACCOUNTANT, UserRole.AGENT],
+  'PATCH /mandates/:id': [UserRole.ADMIN, UserRole.AGENT],
+  'PATCH /mandates/:id/cancel': [UserRole.ADMIN, UserRole.AGENT],
+  'DELETE /mandates/:id': [UserRole.ADMIN, UserRole.AGENT],
+
+  // Activities. A CRM interaction log, client-facing and staff-managed — the
+  // whole module is admin/agent, like the clients it hangs off.
+  'GET /activities': [UserRole.ADMIN, UserRole.AGENT],
+  'POST /activities': [UserRole.ADMIN, UserRole.AGENT],
+  'GET /activities/:id': [UserRole.ADMIN, UserRole.AGENT],
+  'PATCH /activities/:id': [UserRole.ADMIN, UserRole.AGENT],
+  'DELETE /activities/:id': [UserRole.ADMIN, UserRole.AGENT],
+
+  // Calendar. The event list is the agency's agenda, so it is staff-only; a
+  // tenant's viewings reach them through `GET /tenants/:id/payments`-style
+  // self routes, not through a shared calendar.
+  'GET /calendar': [UserRole.ADMIN, UserRole.AGENT],
+  'POST /calendar': [UserRole.ADMIN, UserRole.AGENT],
+  'GET /calendar/:id': [UserRole.ADMIN, UserRole.AGENT],
+  'PATCH /calendar/:id': [UserRole.ADMIN, UserRole.AGENT],
+  'DELETE /calendar/:id': [UserRole.ADMIN, UserRole.AGENT],
+
+  // Subscription. Billing data is admin-only — the plan an agency is on is not
+  // information an agent or an accountant needs.
+  'GET /subscription': [UserRole.ADMIN],
+  'GET /subscription/plans': [UserRole.ADMIN],
+  'PATCH /subscription': [UserRole.ADMIN],
+
   // Documents. An accountant may read and download every lease contract, ID document
   // and insurance certificate, but may not upload, edit or delete one — so the
   // download gate and the edit/delete gate are deliberately different sets.
@@ -136,12 +170,11 @@ export type PermissionRoute = keyof typeof PERMISSION_MATRIX;
 /**
  * Gates the UI applies that have no backend route yet, kept apart from the matrix so
  * that the contract test can assert every matrix key is a real route and these
- * deliberately are not. `calendar` and `subscription` are Phase 5 P2 modules.
+ * deliberately are not. `calendar` and `subscription` lived here as Phase 5 P2
+ * placeholders until the modules landed, at which point they moved into
+ * `PERMISSION_MATRIX`; the map is empty now that every gated route is real.
  */
-export const UI_ONLY_RULES = {
-  'GET /calendar': [UserRole.PLATFORM_ADMIN, UserRole.ADMIN, UserRole.AGENT],
-  'GET /subscription': [UserRole.PLATFORM_ADMIN, UserRole.ADMIN],
-} as const satisfies Record<string, readonly UserRole[]>;
+export const UI_ONLY_RULES = {} as const satisfies Record<string, readonly UserRole[]>;
 
 export type UiOnlyRule = keyof typeof UI_ONLY_RULES;
 
@@ -201,6 +234,19 @@ export const canDeletePayments = allows('DELETE /payments/:id');
 export const canViewLeases = allows('GET /leases');
 export const canManageLeases = allows('POST /leases');
 export const canDeleteLeases = allows('DELETE /leases/:id');
+
+export const canViewMandates = allows('GET /mandates');
+export const canManageMandates = allows('POST /mandates');
+export const canCancelMandates = allows('PATCH /mandates/:id/cancel');
+
+export const canViewActivities = allows('GET /activities');
+export const canCreateActivities = allows('POST /activities');
+
+export const canViewCalendar = allows('GET /calendar');
+export const canManageCalendar = allows('POST /calendar');
+
+export const canViewSubscription = allows('GET /subscription');
+export const canChangeSubscription = allows('PATCH /subscription');
 
 export const canViewDocuments = allows('GET /documents');
 export const canUploadDocuments = allows('POST /documents');

@@ -15,6 +15,10 @@ import { notificationsApi } from './api/notificationsApi';
 import { paymentsApi } from './api/paymentsApi';
 import { leasesApi } from './api/leasesApi';
 import { documentsApi } from './api/documentsApi';
+import { mandatesApi } from './api/mandatesApi';
+import { activitiesApi } from './api/activitiesApi';
+import { calendarApi } from './api/calendarApi';
+import { subscriptionApi } from './api/subscriptionApi';
 
 export const store = configureStore({
   reducer: {
@@ -34,6 +38,10 @@ export const store = configureStore({
     [paymentsApi.reducerPath]: paymentsApi.reducer,
     [leasesApi.reducerPath]: leasesApi.reducer,
     [documentsApi.reducerPath]: documentsApi.reducer,
+    [mandatesApi.reducerPath]: mandatesApi.reducer,
+    [activitiesApi.reducerPath]: activitiesApi.reducer,
+    [calendarApi.reducerPath]: calendarApi.reducer,
+    [subscriptionApi.reducerPath]: subscriptionApi.reducer,
   },
   // Add the RTK Query middleware
   middleware: (getDefaultMiddleware) =>
@@ -52,7 +60,11 @@ export const store = configureStore({
       notificationsApi.middleware,
       paymentsApi.middleware,
       leasesApi.middleware,
-      documentsApi.middleware
+      documentsApi.middleware,
+      mandatesApi.middleware,
+      activitiesApi.middleware,
+      calendarApi.middleware,
+      subscriptionApi.middleware
     ),
 });
 

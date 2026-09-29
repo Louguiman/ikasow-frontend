@@ -73,6 +73,14 @@ export const ADMIN_ROUTES = {
   leaseDetail: (id: string): string => `/admin/leases/${id}`,
   leaseEdit: (id: string): string => `/admin/leases/edit/${id}`,
 
+  /**
+   * Mandates are the owner side of the agency (a lease is the tenant side): a
+   * signed contract that makes the agency an agent for a property. One page,
+   * with the create/cancel actions in dialogs — there is no detail sub-page
+   * because a mandate has no child data of its own.
+   */
+  mandates: '/admin/mandates',
+
   maintenance: '/admin/maintenance',
   maintenanceNew: '/admin/maintenance/new',
   maintenanceDetail: (id: string): string => `/admin/maintenance/${id}`,

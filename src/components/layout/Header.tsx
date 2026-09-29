@@ -36,7 +36,6 @@ const Header: React.FC = () => {
   };
 
   const isAdmin = userType === UserRole.PLATFORM_ADMIN || userType === UserRole.ADMIN;
-  const isAgent = userType === UserRole.AGENT;
 
   return (
     <header className="bg-white shadow-sm h-16 flex items-center justify-between px-6 border-b">
@@ -94,7 +93,9 @@ const Header: React.FC = () => {
                 <User className="mr-2 h-4 w-4" />
                 <span>Mon Profil</span>
               </DropdownMenuItem>
-              {(isAdmin || isAgent) && (
+              {/* The subscription routes are `@Roles(PA, ADMIN)` — billing data is
+                  admin-only, so an agent is not offered the link. */}
+              {isAdmin && (
                 <DropdownMenuItem
                   onClick={() => navigate(ADMIN_ROUTES.subscription)}
                 >

@@ -109,6 +109,12 @@ const getNavigationItems = (): NavigationItem[] => [
     route: "GET /leases"
   },
   {
+    icon: <FileText size={20} />,
+    label: "Mandats",
+    href: ADMIN_ROUTES.mandates,
+    route: "GET /mandates"
+  },
+  {
     icon: <CreditCard size={20} />,
     label: "Facturation",
     href: ADMIN_ROUTES.billing,

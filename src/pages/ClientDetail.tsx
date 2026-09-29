@@ -1,9 +1,15 @@
-import React from "react";
+import React, { useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { ADMIN_ROUTES } from "@/lib/routes";
 import DashboardLayout from "@/components/layout/DashboardLayout";
 import { useGetClientByIdQuery, useDeleteClientMutation } from "@/store/api/clientsApi";
 import { useGetPropertiesQuery } from "@/store/api/propertiesApi";
+import {
+  useGetActivitiesQuery,
+  useCreateActivityMutation,
+  ACTIVITY_TYPE_LABELS,
+  type ActivityType,
+} from "@/store/api/activitiesApi";
 import { toast } from "sonner";
 import {
   Card,
@@ -13,6 +19,16 @@ import {
   CardFooter,
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -55,6 +71,44 @@ const ClientDetail: React.FC = () => {
   });
 
   const [deleteClientMutation, { isLoading: isDeleting }] = useDeleteClientMutation();
+
+  /**
+   * The client's CRM interaction log (activities). The list is scoped to this
+   * client via `clientId`; a quick log form records a new interaction, attributed
+   * to the caller by the backend.
+   */
+  const { data: activitiesData, isLoading: isLoadingActivities } = useGetActivitiesQuery(
+    { clientId: id ?? "", page: 1, limit: 10 },
+    { skip: !id }
+  );
+  const { data: allProperties } = useGetPropertiesQuery({ page: 1, limit: 100 });
+  const [createActivity, { isLoading: isLoggingActivity }] = useCreateActivityMutation();
+  const [activityForm, setActivityForm] = useState({
+    type: "phone-call" as ActivityType,
+    propertyId: "",
+    notes: "",
+  });
+
+  const handleLogActivity = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!id) return;
+    if (!activityForm.notes.trim()) {
+      toast.error("Veuillez saisir une note sur l'échange.");
+      return;
+    }
+    try {
+      await createActivity({
+        clientId: id,
+        type: activityForm.type,
+        ...(activityForm.propertyId ? { propertyId: activityForm.propertyId } : {}),
+        notes: activityForm.notes,
+      }).unwrap();
+      toast.success("L'échange a été enregistré.");
+      setActivityForm({ type: "phone-call", propertyId: "", notes: "" });
+    } catch (err) {
+      toast.error("Erreur lors de l'enregistrement de l'échange.");
+    }
+  };
 
   /**
    * Matching properties come from the properties list, filtered by this
@@ -363,6 +417,124 @@ const ClientDetail: React.FC = () => {
             </CardFooter>
           </Card>
         </div>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0">
+            <CardTitle>Activités</CardTitle>
+            <Phone className="h-4 w-4 text-gray-400" />
+          </CardHeader>
+          <CardContent>
+            <form
+              onSubmit={handleLogActivity}
+              className="mb-6 p-4 border rounded-lg bg-gray-50 space-y-3"
+            >
+              <p className="text-sm font-medium">Enregistrer un échange</p>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <div className="space-y-2">
+                  <Label htmlFor="activity-type">Type</Label>
+                  <Select
+                    value={activityForm.type}
+                    onValueChange={(value) =>
+                      setActivityForm((prev) => ({ ...prev, type: value as ActivityType }))
+                    }
+                  >
+                    <SelectTrigger id="activity-type">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {(Object.keys(ACTIVITY_TYPE_LABELS) as ActivityType[]).map(
+                        (type) => (
+                          <SelectItem key={type} value={type}>
+                            {ACTIVITY_TYPE_LABELS[type]}
+                          </SelectItem>
+                        )
+                      )}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="activity-property">Bien (optionnel)</Label>
+                  <Select
+                    value={activityForm.propertyId}
+                    onValueChange={(value) =>
+                      setActivityForm((prev) => ({ ...prev, propertyId: value }))
+                    }
+                  >
+                    <SelectTrigger id="activity-property">
+                      <SelectValue placeholder="Aucun" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {allProperties?.data?.map((property) => (
+                        <SelectItem key={property.id} value={property.id}>
+                          {property.title}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="activity-notes">Note *</Label>
+                  <Input
+                    id="activity-notes"
+                    value={activityForm.notes}
+                    onChange={(e) =>
+                      setActivityForm((prev) => ({ ...prev, notes: e.target.value }))
+                    }
+                    placeholder="Appel de relance..."
+                    required
+                  />
+                </div>
+              </div>
+              <Button type="submit" size="sm" disabled={isLoggingActivity}>
+                {isLoggingActivity && (
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                )}
+                Enregistrer
+              </Button>
+            </form>
+
+            {isLoadingActivities ? (
+              <div className="flex justify-center py-4">
+                <Loader2 className="h-6 w-6 animate-spin text-ikasow-blue" />
+              </div>
+            ) : activitiesData?.data?.length ? (
+              <div className="space-y-3">
+                {activitiesData.data.map((activity) => (
+                  <div
+                    key={activity.id}
+                    className="flex items-start justify-between p-3 border rounded-md"
+                  >
+                    <div>
+                      <p className="text-sm font-medium">
+                        {ACTIVITY_TYPE_LABELS[activity.type]}
+                        {activity.property && (
+                          <span className="text-gray-500 font-normal">
+                            {" "}
+                            · {activity.property.title}
+                          </span>
+                        )}
+                      </p>
+                      <p className="text-sm text-gray-700 mt-1">{activity.notes}</p>
+                      <p className="text-xs text-gray-400 mt-1">
+                        {formatDate(activity.date)} ·{" "}
+                        {activity.user
+                          ? `${activity.user.firstName ?? ""} ${activity.user.lastName ?? ""}`.trim()
+                          : "—"}
+                      </p>
+                    </div>
+                    <Badge variant="outline" className="text-[10px]">
+                      {ACTIVITY_TYPE_LABELS[activity.type]}
+                    </Badge>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-gray-500 italic text-sm text-center py-4">
+                Aucun échange enregistré pour ce client.
+              </p>
+            )}
+          </CardContent>
+        </Card>
       </div>
     </DashboardLayout>
   );

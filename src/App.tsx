@@ -22,6 +22,7 @@ import Leases from "./pages/Leases";
 import LeaseNew from "./pages/LeaseNew";
 import LeaseEdit from "./pages/LeaseEdit";
 import LeaseDetail from "./pages/LeaseDetail";
+import Mandates from "./pages/Mandates";
 import Maintenance from "./pages/Maintenance";
 import MaintenanceDetailPage from "./pages/MaintenanceDetailPage";
 import MaintenanceNew from "./pages/MaintenanceNew";
@@ -124,6 +125,7 @@ const App = () => (
               <Route path="/admin/leases/new" element={<ProtectedRoute><LeaseNew /></ProtectedRoute>} />
               <Route path="/admin/leases/:id" element={<ProtectedRoute><LeaseDetail /></ProtectedRoute>} />
               <Route path="/admin/leases/edit/:id" element={<ProtectedRoute><LeaseEdit /></ProtectedRoute>} />
+              <Route path="/admin/mandates" element={<ProtectedRoute><Mandates /></ProtectedRoute>} />
               <Route path="/admin/maintenance" element={<ProtectedRoute><Maintenance /></ProtectedRoute>} />
               <Route path="/admin/maintenance/new" element={<ProtectedRoute><MaintenanceNew /></ProtectedRoute>} />
               <Route path="/admin/maintenance/:id" element={<ProtectedRoute><MaintenanceDetailPage /></ProtectedRoute>} />
